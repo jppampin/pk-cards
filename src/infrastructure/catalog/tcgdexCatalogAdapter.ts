@@ -155,6 +155,16 @@ export function normalizeTcgdexRarity(rawRarity?: string): RarityTier {
   return 'common';
 }
 
+function getBaseUrl(): string {
+  const base =
+    typeof import.meta !== 'undefined' &&
+    typeof import.meta.env?.BASE_URL === 'string' &&
+    import.meta.env.BASE_URL.length > 0
+      ? import.meta.env.BASE_URL
+      : '/';
+  return base.endsWith('/') ? base : `${base}/`;
+}
+
 function isOffline(): boolean {
   return typeof navigator !== 'undefined' && navigator.onLine === false;
 }
@@ -212,7 +222,7 @@ export function createTcgdexCatalogAdapter(cache: CatalogCacheStore): CardCatalo
       if (cachedSetList) return cachedSetList;
 
       const localIndex = await fetchJsonWithTimeout<OfflineCatalogIndex>(
-        '/catalog/index.json',
+        `${getBaseUrl()}catalog/index.json`,
         true,
       );
       const localSets =
@@ -230,7 +240,7 @@ export function createTcgdexCatalogAdapter(cache: CatalogCacheStore): CardCatalo
 
       const safeSetId = setId.replace(/[^a-zA-Z0-9._-]/g, '');
       const localCards = await fetchJsonWithTimeout<CardDefinition[]>(
-        `/catalog/${safeSetId}.json`,
+        `${getBaseUrl()}catalog/${safeSetId}.json`,
         true,
       );
 

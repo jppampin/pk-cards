@@ -48,6 +48,13 @@ const RARITY_BADGE_STYLES: Record<RarityTier, string> = {
   secret_rare: 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-slate-950 font-bold',
 };
 
+function resolveCardImageSrc(url: string): string {
+  if (!url.startsWith('/cards/')) return url;
+  const base = import.meta.env.BASE_URL || '/';
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  return `${normalizedBase}${url.slice(1)}`;
+}
+
 function FallbackArtwork({ snapshot }: { snapshot: CardDefinition }) {
   const mainType = snapshot.types[0] ?? 'Incolora';
   const gradient = TYPE_GRADIENTS[mainType] ?? 'from-indigo-600 via-slate-700 to-slate-900';
@@ -297,7 +304,7 @@ export function PokemonCardView({
       >
         {card.snapshot.imageUrl && !imgFailed ? (
           <img
-            src={card.snapshot.imageUrl}
+            src={resolveCardImageSrc(card.snapshot.imageUrl)}
             alt={card.snapshot.name}
             loading="lazy"
             draggable={false}

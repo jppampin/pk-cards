@@ -9,7 +9,8 @@ Catálogo exacto de toolchain, dependencias de `package.json`, alias de módulos
 | Comando | Ejecución real | Uso |
 |---|---|---|
 | `npm run dev` | `vite` | Servidor de desarrollo HMR en `http://localhost:5173` (`-- --host` para red local Android) |
-| `npm run build` | `tsc -b && vite build` | Compila TypeScript en modo estricto y genera bundle PWA en `dist/` |
+| `npm run build` | `tsc -b && vite build` | Compila TypeScript en modo estricto y genera bundle PWA en `dist/` (raíz `/`) |
+| `npm run build:pages` | `VITE_BASE_PATH=/pk-cards/ tsc -b && VITE_BASE_PATH=/pk-cards/ vite build` | Genera bundle PWA configurado para subruta de GitHub Pages (`/pk-cards/`) |
 | `npm run preview` | `vite preview` | Sirve `dist/` localmente para probar la build de producción |
 | `npm run typecheck` | `tsc -b --noEmit` | Chequeo de tipos sobre `tsconfig.app.json` y `tsconfig.node.json` sin emitir archivos |
 | `npm test` | `vitest run` | Ejecuta la suite completa de pruebas unitarias una vez |

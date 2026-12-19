@@ -66,6 +66,7 @@ Adaptadores concretos desacoplados del dominio.
 |---|---:|---|
 | `src/app/container.ts` | 40 | Cableado único de adaptadores y `createGameService` en `createAppContainer` |
 | `src/main.tsx` | 21 | Punto de montaje React 19 con `GameProvider` |
+| `src/vite-env.d.ts` | 1 | Declaraciones de tipos de cliente Vite (`import.meta.env.BASE_URL`) |
 
 ---
 
@@ -77,6 +78,7 @@ Componentes React (*Humble Objects*) y hoja de estilos de juego/animaciones.
 |---|---:|---|
 | `src/ui/App.tsx` | 246 | Shell principal, HUD de juego (rango, monedas, regalo diario, Modo Libre) y dock responsivo PC/Android |
 | `src/ui/context/GameContext.tsx` | 459 | Estado React, lock *single-flight* (`runMutation`), caché de sets (`loadSetCards`) y despacho de acciones |
+| `src/ui/hooks/usePwaInstall.ts` | 53 | Hook para capturar `beforeinstallprompt`, detectar modo `standalone` y ofrecer instalación PWA en 1 toque |
 | `src/ui/pages/ShopPage.tsx` | 202 | Estantería de sobres 3D y vitrina de los 4 cofres Mystery Box |
 | `src/ui/pages/BinderPage.tsx` | 775 | Álbum físico con tapa personalizable, anillos metálicos, hojas `3×3`, espacios vacíos, vitrina de *Slabs*, búsqueda y botón actualizar precios |
 | `src/ui/pages/GradingPage.tsx` | 390 | Cabina animada PokéLab con barras de escaneo, inspección con lupa y entrega de *Slab* |

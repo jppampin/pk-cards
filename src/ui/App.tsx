@@ -3,6 +3,7 @@ import {
   Award,
   BookOpen,
   Coins,
+  Download,
   Gift,
   Infinity as InfinityIcon,
   Sparkles,
@@ -16,6 +17,7 @@ import { computeCollectionTotalUsd } from '@domain/services/valuationEngine';
 import { CardDetailModal } from './components/CardDetailModal';
 import { PackOpeningModal } from './components/PackOpeningModal';
 import { useGame, type ActiveTab } from './context/GameContext';
+import { usePwaInstall } from './hooks/usePwaInstall';
 import { BinderPage } from './pages/BinderPage';
 import { GradingPage } from './pages/GradingPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -48,6 +50,7 @@ export function App() {
     toggleSound,
     toast,
   } = useGame();
+  const { canInstall, promptInstall } = usePwaInstall();
 
   const dailyReady = useMemo(() => {
     if (!state) return false;
@@ -91,7 +94,7 @@ export function App() {
           <div className="flex items-center gap-3">
             <div className="relative">
               <img
-                src="/icon.svg"
+                src={`${import.meta.env.BASE_URL}icon.svg`}
                 alt="PokéVault"
                 className="h-10 w-10 rounded-2xl shadow-[0_0_20px_rgba(251,191,36,0.35)] ring-2 ring-amber-400/60"
               />
@@ -151,6 +154,17 @@ export function App() {
               >
                 <Gift className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Regalo Diario</span>
+              </button>
+            ) : null}
+
+            {canInstall ? (
+              <button
+                type="button"
+                onClick={() => void promptInstall()}
+                className="game-btn inline-flex items-center gap-1 rounded-full border-indigo-700 bg-gradient-to-b from-indigo-400 to-violet-600 px-3 py-1.5 text-xs font-black text-white shadow-lg"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Instalar App</span>
               </button>
             ) : null}
 

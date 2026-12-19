@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { computeCollectionTotalUsd } from '@domain/services/valuationEngine';
 import { useGame } from '../context/GameContext';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 
 export function ProfilePage() {
   const {
@@ -28,6 +29,7 @@ export function ProfilePage() {
   const [nameInput, setNameInput] = useState(state?.profile.trainerName ?? '');
   const [importText, setImportText] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
+  const { canInstall, isInstalled, promptInstall } = usePwaInstall();
 
   useEffect(() => {
     if (state?.profile.trainerName !== undefined) {
@@ -313,17 +315,35 @@ export function ProfilePage() {
       </section>
 
       {/* Install PWA tip */}
-      <section className="flex items-start gap-3 rounded-2xl border border-indigo-400/20 bg-indigo-950/40 p-4 text-xs text-slate-300">
-        <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-indigo-300" />
-        <div>
-          <p className="font-extrabold text-white">Instalar como App en Android</p>
-          <p className="mt-0.5 text-slate-400">
-            Abrí PokéVault en Chrome desde el celular, tocá el menú <strong>⋮</strong> arriba a la
-            derecha y elegí <strong>&ldquo;Instalar aplicación&rdquo;</strong> o{' '}
-            <strong>&ldquo;Añadir a la pantalla de inicio&rdquo;</strong>. ¡Se verá en pantalla
-            completa y funcionará incluso sin internet!
-          </p>
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-400/25 bg-indigo-950/45 p-4 text-xs text-slate-300">
+        <div className="flex items-start gap-3">
+          <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-indigo-300" />
+          <div>
+            <p className="font-extrabold text-white">Instalar como App en Android / PC</p>
+            {isInstalled ? (
+              <p className="mt-0.5 font-bold text-emerald-300">
+                ¡Ya estás usando PokéVault instalada como aplicación!
+              </p>
+            ) : (
+              <p className="mt-0.5 text-slate-400">
+                Tocá <strong>Instalar App</strong> (o en Chrome el menú <strong>⋮</strong> →{' '}
+                <strong>&ldquo;Instalar aplicación&rdquo;</strong>) para jugar a pantalla
+                completa e incluso sin internet.
+              </p>
+            )}
+          </div>
         </div>
+
+        {canInstall ? (
+          <button
+            type="button"
+            onClick={() => void promptInstall()}
+            className="game-btn inline-flex items-center gap-1.5 rounded-2xl border-indigo-800 bg-gradient-to-b from-indigo-400 to-violet-600 px-4 py-2.5 text-xs font-black text-white shadow-lg"
+          >
+            <Download className="h-4 w-4" />
+            Instalar App ahora
+          </button>
+        ) : null}
       </section>
     </div>
   );

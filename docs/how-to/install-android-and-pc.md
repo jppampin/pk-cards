@@ -1,41 +1,50 @@
-# Cómo Probar e Instalar PokéVault en Android y PC
+# Cómo Publicar e Instalar PokéVault en Android y PC
 
-PokéVault es una **Progressive Web App (PWA)** offline-first: corre directamente en el navegador y se instala como aplicación de pantalla completa sin necesidad de Android SDK ni compilar un APK.
+PokéVault es una **Progressive Web App (PWA)** offline-first publicada automáticamente en **GitHub Pages** por HTTPS, lista para instalar en pantalla completa en celulares Android y PC sin necesitar Android SDK ni compilar un APK.
 
 ---
 
-## 1. Probar en Android desde la misma red Wi-Fi (desarrollo)
+## 1. Publicación automática en GitHub Pages (`https://jppampin.github.io/pk-cards/`)
 
-1. En tu PC, iniciá Vite expuesto a la red local:
-   ```bash
-   npm run dev -- --host
-   ```
-2. Vite mostrará una URL `Network`, por ejemplo `http://192.168.1.42:5173`.
-3. Abrí esa URL en **Chrome** desde el celular Android conectado al mismo Wi-Fi.
+El workflow [`.github/workflows/deploy-pages.yml`](../../.github/workflows/deploy-pages.yml) ejecuta `npm test` y `VITE_BASE_PATH=/pk-cards/ npm run build` automáticamente en cada `push` a `main`.
 
-> **Nota:** La instalación completa como PWA con Service Worker offline requiere **HTTPS** (o `localhost` en PC). En HTTP de red local podés jugar todo normalmente, pero Android habilita el botón nativo **"Instalar aplicación"** cuando se sirve por HTTPS.
+### Activación única en GitHub
+1. Entrá a `https://github.com/jppampin/pk-cards/settings/pages`.
+2. En **Build and deployment → Source**, seleccioná **GitHub Actions**.
+3. Al finalizar el workflow **Deploy PokéVault to GitHub Pages** en la pestaña **Actions**, la app queda publicada en:
+   `https://jppampin.github.io/pk-cards/`
 
-## 2. Publicar por HTTPS e instalar como App Offline en Android
+---
 
-1. Generá el bundle de producción (incluye `dist/catalog/` y `dist/cards/`):
-   ```bash
-   npm run build
-   ```
-2. Subí la carpeta `dist/` a un hosting estático HTTPS (por ejemplo Netlify, Vercel, Cloudflare Pages o GitHub Pages).
-3. Abrí la URL HTTPS en **Chrome para Android**.
-4. Tocá el menú **`⋮`** (arriba a la derecha) → **"Instalar aplicación"** o **"Añadir a la pantalla de inicio"**.
-5. A partir de ese momento:
-   - Se abre en modo `standalone` (sin barra del navegador).
-   - Workbox guarda en caché los assets, los catálogos `/catalog/*.json` y las imágenes `/cards/*.webp` bajo estrategia `CacheFirst`.
+## 2. Instalar como App Offline en Android (Chrome)
 
-## 3. Instalar como App de escritorio en PC (Chrome / Edge / Brave)
+1. Abrí `https://jppampin.github.io/pk-cards/` en **Chrome** desde el celular Android.
+2. Tocá el botón **"Instalar App"** en el HUD superior (o en **Perfil → Instalar App ahora**), o usá el menú **`⋮`** → **"Instalar aplicación"**.
+3. Confirmá la instalación: Android crea el ícono nativo de **PokéVault** (PNG `192×192` / `512×512`) en la pantalla de inicio.
+4. La aplicación corre en modo `standalone` (sin barra de navegador) y Workbox guarda los catálogos `/catalog/*.json` y las cartas `/cards/*.webp` bajo estrategia `CacheFirst` para jugar sin internet.
 
-1. Abrí la URL publicada (o `npm run preview` en `http://localhost:4173`).
-2. Hacé clic en el ícono de **Instalar app** en el extremo derecho de la barra de direcciones.
+---
 
-## 4. Mover tu colección entre PC y Android (sin servidor ni cuentas)
+## 3. Instalar como App en PC (Chrome / Edge / Brave)
+
+1. Abrí `https://jppampin.github.io/pk-cards/` (o probá localmente con `npm run build:pages && npm run preview`).
+2. Hacé clic en **"Instalar App"** en el HUD o en el ícono de instalación de la barra de direcciones.
+
+---
+
+## 4. Probar en Android desde la red Wi-Fi local (desarrollo)
+
+```bash
+npm run dev -- --host
+```
+
+Abrí en Chrome del celular la IP local que imprime Vite (p. ej. `http://192.168.1.42:5173`). *(En HTTP local funciona todo el juego, pero el prompt nativo de instalación PWA requiere HTTPS como el de GitHub Pages).*
+
+---
+
+## 5. Mover tu colección entre PC y Android (sin servidor ni cuentas)
 
 1. En el dispositivo origen, entrá a **Perfil** → **"Descargar respaldo (.json)"** o **"Copiar código JSON"**.
-2. Enviate ese archivo `.json` (por WhatsApp, Drive, cable o correo).
+2. Pasá ese archivo `.json` al otro dispositivo.
 3. En el dispositivo destino, entrá a **Perfil** → **"Cargar archivo .json"** (o pegá el texto y tocá **"Importar partida pegada"**).
-4. `saveValidator.ts` valida integridad, esquema (`schemaVersion: 1`) y seguridad antes de aplicar la colección.
+4. Las rutas de cartas (`/cards/<set>/<id>.webp`) son canónicas y portables entre `localhost` y GitHub Pages.

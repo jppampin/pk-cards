@@ -4,6 +4,9 @@ Todos los cambios relevantes de **PokéVault (`pk-cards`)** se documentan en est
 
 ## [Unreleased]
 
+### Added
+- **Publicación PWA en GitHub Pages (`https://jppampin.github.io/pk-cards/`):** workflow `.github/workflows/deploy-pages.yml` de mínimo privilegio, íconos PNG reales (`192×192`, `512×512`, `apple-touch-icon.png`) para instalación nativa en Android, soporte de subruta `VITE_BASE_PATH` / `BASE_URL` en Vite, catálogo y cartas sin romper respaldos portables, y botón in-app **Instalar App** (`usePwaInstall.ts`).
+
 ## [1.1.0] - 2026-12-19
 
 ### Added
