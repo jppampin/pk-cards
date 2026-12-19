@@ -39,14 +39,16 @@ export function ShopPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => void launchAbsolDemo()}
-              className="game-btn inline-flex items-center gap-2 rounded-2xl border-rose-900 bg-gradient-to-b from-rose-500 via-fuchsia-600 to-violet-700 px-4 py-2.5 text-xs font-black text-white shadow-[0_0_24px_rgba(244,63,94,0.45)]"
-            >
-              <Moon className="h-4 w-4 text-rose-100" />
-              Demo: Eclipse de Absol
-            </button>
+            {import.meta.env.DEV ? (
+              <button
+                type="button"
+                onClick={() => void launchAbsolDemo()}
+                className="game-btn inline-flex items-center gap-2 rounded-2xl border-rose-900 bg-gradient-to-b from-rose-500 via-fuchsia-600 to-violet-700 px-4 py-2.5 text-xs font-black text-white shadow-[0_0_24px_rgba(244,63,94,0.45)]"
+              >
+                <Moon className="h-4 w-4 text-rose-100" />
+                Demo: Eclipse de Absol
+              </button>
+            ) : null}
             {freePlayMode ? (
               <div className="inline-flex shrink-0 items-center gap-2 rounded-2xl border-2 border-emerald-400/50 bg-emerald-500/20 px-4 py-2.5 text-xs font-black text-emerald-200 shadow-lg">
                 <InfinityIcon className="h-5 w-5" />
