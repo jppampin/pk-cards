@@ -7,6 +7,10 @@ export interface CardCatalogPort {
   hydrateCard?(card: CardDefinition): Promise<CardDefinition>;
 }
 
+export interface PriceLookupPort {
+  fetchLivePriceUsd(cardId: string): Promise<number | null>;
+}
+
 export interface StoragePort {
   loadState(): Promise<GameState | null>;
   saveState(state: GameState): Promise<void>;

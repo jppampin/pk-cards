@@ -1,4 +1,16 @@
-import { Award, Coins, Heart, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  Award,
+  Coins,
+  Heart,
+  Moon,
+  RotateCw,
+  ShieldCheck,
+  Sparkles,
+  X,
+  ZoomIn,
+} from 'lucide-react';
 import { FINISH_LABELS_ES, RARITY_LABELS_ES } from '@domain/models/card';
 import {
   computeOwnedCardValueUsd,
@@ -6,92 +18,231 @@ import {
   getFinishMultiplier,
 } from '@domain/services/valuationEngine';
 import { useGame } from '../context/GameContext';
+import { AbsolRevealCinematic, isAbsolCard } from './AbsolRevealCinematic';
+import { CardBackSvg } from './CardBackSvg';
+import { CardZoomModal } from './CardZoomModal';
+import { CinematicCanvasVfx } from './CinematicCanvasVfx';
 import { PokemonCardView } from './PokemonCardView';
 
 export function CardDetailModal() {
   const {
+    state,
     selectedCard,
     setSelectedCard,
     toggleFavorite,
     sellCard,
     openGradingForCard,
+    sound,
     busy,
   } = useGame();
+
+  const [showBack, setShowBack] = useState(false);
+  const [zoomOpen, setZoomOpen] = useState(false);
+  const [absolReplayStage, setAbsolReplayStage] = useState<
+    'idle' | 'charging' | 'climax' | 'revealed'
+  >('idle');
+  const replayTimersRef = useRef<number[]>([]);
+
+  const clearReplayTimers = () => {
+    replayTimersRef.current.forEach((id) => window.clearTimeout(id));
+    replayTimersRef.current = [];
+  };
+
+  useEffect(() => {
+    clearReplayTimers();
+    setShowBack(false);
+    setZoomOpen(false);
+    setAbsolReplayStage('idle');
+    return clearReplayTimers;
+  }, [selectedCard?.instanceId]);
 
   if (!selectedCard) return null;
 
   const { snapshot, grade } = selectedCard;
+  const defects = selectedCard.condition?.defects ?? [];
+  const isAbsol = isAbsolCard(snapshot.name);
+
+  const startAbsolReplay = () => {
+    clearReplayTimers();
+    setAbsolReplayStage('charging');
+    if (state) sound.playAbsolEclipseCharge(state.profile.soundEnabled);
+    const t1 = window.setTimeout(() => {
+      setAbsolReplayStage('climax');
+      if (state) sound.playAbsolEclipseBurst(state.profile.soundEnabled);
+    }, 3450);
+    const t2 = window.setTimeout(() => {
+      setAbsolReplayStage('revealed');
+    }, 4170);
+    replayTimersRef.current = [t1, t2];
+  };
   const totalValueUsd = computeOwnedCardValueUsd(selectedCard);
   const sellCoins = computeSellPriceCoins(totalValueUsd);
   const finishMult = getFinishMultiplier(selectedCard.finish);
 
+  const handleFlipToggle = () => {
+    setShowBack((prev) => !prev);
+    if (state) {
+      sound.playPageTurn(state.profile.soundEnabled);
+    }
+  };
+
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={snapshot.name}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4"
-      onClick={() => setSelectedCard(null)}
-    >
+    <>
       <div
-        className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-t-3xl border border-white/15 bg-slate-900 p-5 shadow-2xl sm:rounded-3xl sm:p-6"
+        role="dialog"
+        aria-modal="true"
+        aria-label={snapshot.name}
+        className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-md sm:items-center sm:p-4"
+        onClick={() => setSelectedCard(null)}
+      >
+      <div
+        className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-t-3xl border-2 border-indigo-400/25 bg-slate-900/95 p-5 shadow-[0_24px_64px_rgba(0,0,0,0.85)] sm:rounded-3xl sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-bold text-amber-300">
+            <p className="text-xs font-extrabold text-amber-300">
               {snapshot.setName} • #{snapshot.localId}
             </p>
-            <h2 className="truncate text-xl font-black text-white">{snapshot.name}</h2>
+            <h2 className="font-game truncate text-2xl font-bold text-white">
+              {snapshot.name}
+            </h2>
           </div>
           <button
             type="button"
             onClick={() => setSelectedCard(null)}
-            className="rounded-full bg-white/10 p-2 text-slate-200 hover:bg-white/20"
+            className="rounded-xl bg-white/10 p-2 text-slate-200 hover:bg-white/20"
             aria-label="Cerrar detalle"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-[260px_1fr]">
+        <div className="grid gap-6 md:grid-cols-[270px_1fr]">
           <div className="flex flex-col items-center">
-            <PokemonCardView card={selectedCard} size="lg" showMetaFooter={false} />
-            <p className="mt-2 text-center text-[11px] text-slate-400">
-              Mové el cursor o el dedo sobre la carta para inclinarla en 3D
-            </p>
+            <div className="flip-scene w-full max-w-[260px]">
+              <div className={`flip-card ${showBack ? 'is-flipped' : ''}`}>
+                <div
+                  aria-hidden={showBack}
+                  className={`flip-face ${showBack ? 'pointer-events-none' : ''}`}
+                >
+                  <PokemonCardView
+                    card={selectedCard}
+                    size="lg"
+                    showMetaFooter={false}
+                    onClick={() => setZoomOpen(true)}
+                  />
+                </div>
+                <div
+                  aria-hidden={!showBack}
+                  className={`flip-face flip-face-back absolute inset-0 flex items-center justify-center ${
+                    showBack ? '' : 'pointer-events-none'
+                  }`}
+                >
+                  <CardBackSvg
+                    hintRarity={snapshot.rarityTier}
+                    hasSlab={grade !== null}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => setZoomOpen(true)}
+                className="game-btn inline-flex items-center gap-1.5 rounded-xl border-cyan-700 bg-gradient-to-b from-cyan-400 to-cyan-600 px-3.5 py-2 text-xs font-black text-slate-950"
+              >
+                <ZoomIn className="h-3.5 w-3.5" />
+                Zoom / Lupa
+              </button>
+              <button
+                type="button"
+                onClick={handleFlipToggle}
+                className="game-btn inline-flex items-center gap-1.5 rounded-xl border-indigo-800 bg-indigo-600/85 px-3.5 py-2 text-xs font-black text-white"
+              >
+                <RotateCw className="h-3.5 w-3.5" />
+                {showBack ? 'Ver frente' : 'Dar vuelta'}
+              </button>
+              {isAbsol ? (
+                <button
+                  type="button"
+                  onClick={startAbsolReplay}
+                  className="game-btn inline-flex items-center gap-1.5 rounded-xl border-rose-900 bg-gradient-to-b from-rose-500 to-violet-700 px-3.5 py-2 text-xs font-black text-white shadow-lg"
+                >
+                  <Moon className="h-3.5 w-3.5" />
+                  Entrada de Absol
+                </button>
+              ) : null}
+            </div>
           </div>
 
           <div className="space-y-4">
             {/* Value breakdown */}
-            <div className="rounded-2xl border border-amber-400/30 bg-amber-500/10 p-4">
+            <div className="rounded-2xl border-2 border-amber-400/35 bg-gradient-to-br from-amber-500/15 to-orange-500/10 p-4">
               <div className="flex items-baseline justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-amber-200">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-amber-200">
                   Valor Estimado de Mercado
                 </span>
-                <span className="text-2xl font-black text-amber-300">
+                <span className="font-game text-2xl font-bold text-amber-300">
                   ${totalValueUsd.toFixed(2)} USD
                 </span>
               </div>
-              <div className="mt-2 flex flex-wrap gap-2 text-xs text-slate-300">
-                <span className="rounded-lg bg-slate-950/60 px-2 py-1">
+              <div className="mt-2 flex flex-wrap gap-2 text-xs text-slate-200">
+                <span className="rounded-lg bg-slate-950/60 px-2.5 py-1 font-bold">
                   Base: ${snapshot.baseMarketValueUsd.toFixed(2)}
                 </span>
-                <span className="rounded-lg bg-slate-950/60 px-2 py-1">
+                <span className="rounded-lg bg-slate-950/60 px-2.5 py-1 font-bold">
                   {FINISH_LABELS_ES[selectedCard.finish]} (×{finishMult})
                 </span>
                 {grade ? (
-                  <span className="rounded-lg bg-cyan-500/20 px-2 py-1 font-bold text-cyan-200">
+                  <span className="rounded-lg bg-cyan-500/25 px-2.5 py-1 font-black text-cyan-200">
                     Slab {grade.overallGrade} (×{grade.valueMultiplier})
                   </span>
                 ) : null}
               </div>
             </div>
 
+            {/* Physical condition summary */}
+            {!grade ? (
+              <div
+                className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs ${
+                  defects.length === 0
+                    ? 'border-emerald-400/35 bg-emerald-500/10 text-emerald-200'
+                    : 'border-amber-400/30 bg-amber-500/10 text-amber-200'
+                }`}
+              >
+                <div className="flex items-center gap-2 font-extrabold">
+                  {defects.length === 0 ? (
+                    <>
+                      <Sparkles className="h-4 w-4 shrink-0 text-emerald-300" />
+                      <span>Estado físico: Pack Fresh (sin fallas visibles)</span>
+                    </>
+                  ) : (
+                    <>
+                      <AlertTriangle className="h-4 w-4 shrink-0 text-amber-300" />
+                      <span>
+                        {defects.length === 1
+                          ? `1 falla visible: ${defects[0].label}`
+                          : `${defects.length} fallas visibles detectables con lupa`}
+                      </span>
+                    </>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setZoomOpen(true)}
+                  className="rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-black text-white hover:bg-white/20"
+                >
+                  Inspeccionar
+                </button>
+              </div>
+            ) : null}
+
             {/* Grading report */}
             {grade ? (
-              <div className="rounded-2xl border border-cyan-400/30 bg-cyan-950/35 p-4">
-                <div className="flex items-center justify-between">
+              <div className="rounded-2xl border-2 border-cyan-400/35 bg-cyan-950/40 p-4">
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-sm font-black text-cyan-200">
                     <ShieldCheck className="h-4 w-4" />
                     Certificado {grade.company} • {grade.label}
@@ -107,9 +258,11 @@ export function CardDetailModal() {
                       ['Superficie', grade.subgrades.surface],
                     ] as const
                   ).map(([label, score]) => (
-                    <div key={label} className="rounded-xl bg-slate-950/60 p-2">
-                      <p className="text-[10px] text-slate-400">{label}</p>
-                      <p className="text-sm font-black text-white">{score.toFixed(1)}</p>
+                    <div key={label} className="rounded-xl bg-slate-950/65 p-2">
+                      <p className="text-[10px] font-bold text-slate-400">{label}</p>
+                      <p className="font-game text-base font-bold text-white">
+                        {score.toFixed(1)}
+                      </p>
                     </div>
                   ))}
                 </div>
@@ -117,26 +270,26 @@ export function CardDetailModal() {
             ) : null}
 
             {/* Card details */}
-            <div className="space-y-2 rounded-2xl border border-white/10 bg-slate-950/60 p-4 text-sm">
+            <div className="space-y-2 rounded-2xl border border-white/10 bg-slate-950/65 p-4 text-sm">
               <div className="flex flex-wrap gap-2 text-xs">
-                <span className="rounded-full bg-indigo-500/25 px-2.5 py-1 font-bold text-indigo-200">
+                <span className="rounded-full bg-indigo-500/25 px-3 py-1 font-extrabold text-indigo-200">
                   {RARITY_LABELS_ES[snapshot.rarityTier]}
                 </span>
                 {snapshot.hp ? (
-                  <span className="rounded-full bg-rose-500/20 px-2.5 py-1 font-bold text-rose-200">
+                  <span className="rounded-full bg-rose-500/25 px-3 py-1 font-extrabold text-rose-200">
                     {snapshot.hp} PS
                   </span>
                 ) : null}
                 {snapshot.types.map((type) => (
                   <span
                     key={type}
-                    className="rounded-full bg-white/10 px-2.5 py-1 font-semibold text-slate-200"
+                    className="rounded-full bg-white/10 px-3 py-1 font-bold text-slate-200"
                   >
                     {type}
                   </span>
                 ))}
                 {snapshot.stage ? (
-                  <span className="rounded-full bg-white/10 px-2.5 py-1 text-slate-300">
+                  <span className="rounded-full bg-white/10 px-3 py-1 text-slate-300">
                     {snapshot.stage}
                   </span>
                 ) : null}
@@ -150,7 +303,7 @@ export function CardDetailModal() {
 
               {snapshot.attacks.length > 0 ? (
                 <div className="space-y-1.5 pt-1">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
                     Ataques
                   </p>
                   {snapshot.attacks.map((atk) => (
@@ -158,7 +311,7 @@ export function CardDetailModal() {
                       key={atk.name}
                       className="rounded-xl bg-white/5 px-3 py-2 text-xs"
                     >
-                      <div className="flex items-center justify-between font-bold text-white">
+                      <div className="flex items-center justify-between font-extrabold text-white">
                         <span>{atk.name}</span>
                         {atk.damage ? (
                           <span className="text-amber-300">{atk.damage}</span>
@@ -182,22 +335,22 @@ export function CardDetailModal() {
               </div>
             </div>
 
-            {/* Action buttons */}
+            {/* Juicy Game Action Buttons */}
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void toggleFavorite(selectedCard.instanceId)}
-                className={`flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-extrabold transition ${
+                className={`game-btn flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-xs font-black ${
                   selectedCard.isFavorite
-                    ? 'bg-rose-500 text-white'
-                    : 'bg-white/10 text-slate-100 hover:bg-white/20'
+                    ? 'border-rose-700 bg-gradient-to-b from-rose-400 to-rose-600 text-white'
+                    : 'border-slate-800 bg-slate-800 text-slate-100'
                 }`}
               >
                 <Heart
                   className={`h-4 w-4 ${selectedCard.isFavorite ? 'fill-white' : ''}`}
                 />
-                {selectedCard.isFavorite ? 'Favorita' : 'Marcar Favorita'}
+                {selectedCard.isFavorite ? 'Favorita' : 'Favorita'}
               </button>
 
               {!grade ? (
@@ -205,13 +358,13 @@ export function CardDetailModal() {
                   type="button"
                   disabled={busy}
                   onClick={() => openGradingForCard(selectedCard.instanceId)}
-                  className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-500 px-4 py-3 text-xs font-extrabold text-white shadow-md hover:brightness-110"
+                  className="game-btn flex items-center justify-center gap-2 rounded-2xl border-indigo-700 bg-gradient-to-b from-cyan-400 to-indigo-600 px-4 py-3 text-xs font-black text-white shadow-lg"
                 >
                   <Award className="h-4 w-4" />
                   Enviar a Gradear
                 </button>
               ) : (
-                <div className="flex items-center justify-center gap-1.5 rounded-xl bg-cyan-500/15 px-3 py-3 text-xs font-bold text-cyan-200">
+                <div className="flex items-center justify-center gap-1.5 rounded-2xl bg-cyan-500/15 px-3 py-3 text-xs font-black text-cyan-200 ring-1 ring-cyan-400/35">
                   <Sparkles className="h-4 w-4" />
                   Ya Encapsulada
                 </div>
@@ -221,7 +374,7 @@ export function CardDetailModal() {
                 type="button"
                 disabled={busy || selectedCard.isFavorite}
                 onClick={() => void sellCard(selectedCard.instanceId)}
-                className="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500/20 px-4 py-3 text-xs font-extrabold text-emerald-200 ring-1 ring-emerald-400/35 hover:bg-emerald-500/30 disabled:cursor-not-allowed disabled:opacity-40"
+                className="game-btn flex items-center justify-center gap-1.5 rounded-2xl border-emerald-700 bg-gradient-to-b from-emerald-400 to-emerald-600 px-4 py-3 text-xs font-black text-slate-950 disabled:cursor-not-allowed disabled:opacity-40"
                 title={
                   selectedCard.isFavorite
                     ? 'Quitá de Favoritas para poder venderla'
@@ -235,6 +388,112 @@ export function CardDetailModal() {
           </div>
         </div>
       </div>
-    </div>
+      </div>
+
+      {zoomOpen ? (
+        <CardZoomModal card={selectedCard} onClose={() => setZoomOpen(false)} />
+      ) : null}
+
+      {absolReplayStage !== 'idle' ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Entrada especial de Absol"
+          onClick={(e) => e.stopPropagation()}
+          className={`fixed inset-0 z-[65] flex flex-col items-center justify-center overflow-hidden bg-slate-950/95 p-6 backdrop-blur-lg ${
+            absolReplayStage === 'climax' ? 'animate-camera-shake-heavy' : ''
+          }`}
+        >
+          <div
+            aria-hidden="true"
+            className="cinematic-bar-top pointer-events-none fixed inset-x-0 top-0 z-40 h-9 bg-black/95 sm:h-11"
+          />
+          <div
+            aria-hidden="true"
+            className="cinematic-bar-bottom pointer-events-none fixed inset-x-0 bottom-0 z-40 h-9 bg-black/95 sm:h-11"
+          />
+
+          <CinematicCanvasVfx
+            key={`replay-canvas-${absolReplayStage}`}
+            mode="absol"
+            element="darkness"
+            rarity="secret_rare"
+            stage={absolReplayStage}
+          />
+
+          <button
+            type="button"
+            onClick={() => {
+              clearReplayTimers();
+              setAbsolReplayStage('idle');
+            }}
+            aria-label="Cerrar entrada especial"
+            className="absolute top-12 right-4 z-50 rounded-xl bg-white/15 p-2 text-white hover:bg-white/25"
+          >
+            <X className="h-5 w-5" />
+          </button>
+
+          {absolReplayStage === 'charging' ? (
+            <p className="animate-cutscene-title font-game pointer-events-none fixed inset-x-0 top-14 z-40 text-center text-sm font-bold tracking-[0.35em] text-rose-100 uppercase drop-shadow-[0_0_24px_rgba(244,63,94,0.95)] sm:text-lg">
+              ECLIPSE LUNAR — TAJO UMBRÍO
+            </p>
+          ) : null}
+
+          <div className="relative z-20 mb-4">
+            {absolReplayStage === 'revealed' ? (
+              <div className="animate-card-pop rounded-full border border-rose-300/70 bg-gradient-to-r from-slate-900 via-rose-600 to-violet-700 px-5 py-1.5 text-xs font-black text-white shadow-[0_0_32px_rgba(244,63,94,0.85)]">
+                🌙👑 ¡ABSOL APARECIÓ! — POKÉMON FAVORITO 👑🌙
+              </div>
+            ) : (
+              <div className="animate-pulse rounded-full border border-rose-300/70 bg-rose-950/85 px-4 py-1 text-xs font-black text-rose-100">
+                🌙✨ ¡PRESENCIA LEGENDARIA... UN ECLIPSE SE ACERCA! ✨🌙
+              </div>
+            )}
+          </div>
+
+          <div className="relative flex items-center justify-center">
+            {absolReplayStage === 'charging' ? (
+              <AbsolRevealCinematic stage="charging" />
+            ) : absolReplayStage === 'revealed' ? (
+              <AbsolRevealCinematic stage="revealed" />
+            ) : null}
+
+            <div
+              className={`relative z-10 w-64 sm:w-72 ${
+                absolReplayStage === 'charging'
+                  ? 'card-silhouette-base evolution-tease-epic animate-card-shake rounded-2xl ring-4 ring-rose-400 shadow-[0_0_75px_rgba(244,63,94,0.95)]'
+                  : absolReplayStage === 'climax'
+                    ? 'card-silhouette-base scale-115 brightness-200'
+                    : 'animate-heroic-3d-emerge'
+              }`}
+            >
+              <PokemonCardView
+                card={selectedCard}
+                size="lg"
+                interactive={absolReplayStage === 'revealed'}
+                showMetaFooter={false}
+              />
+            </div>
+
+            {absolReplayStage === 'climax' || absolReplayStage === 'revealed' ? (
+              <AbsolRevealCinematic stage="climax" />
+            ) : null}
+          </div>
+
+          {absolReplayStage === 'revealed' ? (
+            <button
+              type="button"
+              onClick={() => {
+                clearReplayTimers();
+                setAbsolReplayStage('idle');
+              }}
+              className="game-btn font-game relative z-50 mt-6 rounded-2xl border-rose-900 bg-gradient-to-b from-rose-500 to-violet-700 px-6 py-2.5 text-sm font-bold text-white"
+            >
+              Volver a la carta
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </>
   );
 }

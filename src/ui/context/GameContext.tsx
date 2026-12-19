@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { SetSummary } from '@domain/models/card';
+import type { CardDefinition, SetSummary } from '@domain/models/card';
 import type {
   GameState,
   GradingCompany,
@@ -26,6 +26,7 @@ export interface OpeningSession {
   readonly title: string;
   readonly accentColor: string;
   readonly setId: string;
+  readonly isDemo?: boolean;
   readonly tier?: MysteryBoxTier;
   readonly featuredCard?: OwnedCard;
   readonly bonusCoins?: number;
@@ -41,6 +42,7 @@ export interface ToastNotice {
 interface GameContextValue {
   readonly state: GameState | null;
   readonly sets: readonly SetSummary[];
+  readonly loadSetCards: (setId: string) => Promise<readonly CardDefinition[]>;
   readonly loading: boolean;
   readonly busy: boolean;
   readonly activeTab: ActiveTab;
@@ -56,6 +58,7 @@ interface GameContextValue {
   readonly notify: (message: string, tone?: ToastNotice['tone']) => void;
   readonly openPack: (setId: string) => Promise<void>;
   readonly openMysteryBox: (tierId: MysteryBoxTierId, setId: string) => Promise<void>;
+  readonly launchAbsolDemo: () => Promise<void>;
   readonly gradeCard: (
     instanceId: string,
     company: GradingCompany,
@@ -71,6 +74,8 @@ interface GameContextValue {
   readonly updateTrainerName: (name: string) => Promise<void>;
   readonly exportSaveJson: () => string;
   readonly importSaveJson: (raw: string) => Promise<boolean>;
+  readonly resetGame: () => Promise<void>;
+  readonly refreshPrices: () => Promise<void>;
   readonly sound: AppContainer['sound'];
 }
 
@@ -95,6 +100,21 @@ export function GameProvider({
 
   const stateRef = useRef<GameState | null>(null);
   const busyRef = useRef(false);
+  const setCardsCacheRef = useRef(new Map<string, readonly CardDefinition[]>());
+
+  const loadSetCards = useCallback(
+    async (setId: string): Promise<readonly CardDefinition[]> => {
+      const cached = setCardsCacheRef.current.get(setId);
+      if (cached) return cached;
+      const fetched = await container.catalog.getSetCards(setId);
+      // Only cache when response actually belongs to requested set (never poison cache with offline fallback).
+      if (fetched.length > 0 && fetched[0].setId === setId) {
+        setCardsCacheRef.current.set(setId, fetched);
+      }
+      return fetched;
+    },
+    [container],
+  );
 
   const commitState = useCallback((next: GameState) => {
     stateRef.current = next;
@@ -192,6 +212,62 @@ export function GameProvider({
     [runMutation, container, commitState],
   );
 
+  const launchAbsolDemo = useCallback(async () => {
+    const candidateSets = ['me01', 'sv03', 'xyp', 'B1'];
+    let absolDef: CardDefinition | undefined;
+
+    for (const sid of candidateSets) {
+      try {
+        const cards = await loadSetCards(sid);
+        absolDef =
+          cards.find((c) => /mega absol/i.test(c.name) && c.rarityTier !== 'common') ??
+          cards.find((c) => /\babsol\b/i.test(c.name) && c.rarityTier !== 'common') ??
+          cards.find((c) => /\babsol\b/i.test(c.name));
+        if (absolDef) break;
+      } catch {
+        // Try next set
+      }
+    }
+
+    const demoSnapshot: CardDefinition = absolDef ?? {
+      id: 'demo-mega-absol',
+      localId: '161',
+      setId: 'me01',
+      setName: 'Megaevolución',
+      name: 'Mega Absol ex',
+      category: 'Pokemon',
+      hp: 280,
+      types: ['Oscuro'],
+      stage: 'Mega',
+      rarityTier: 'secret_rare',
+      rawRarity: 'Ilustración Rara Especial',
+      attacks: [{ name: 'Tajo Umbrío', damage: '220', cost: ['Oscuro', 'Oscuro'] }],
+      weaknesses: ['Planta'],
+      imageUrl: '/cards/sv03/214.webp',
+      baseMarketValueUsd: 95,
+    };
+
+    const demoOwned: OwnedCard = {
+      instanceId: `demo-absol-${Date.now()}`,
+      cardId: demoSnapshot.id,
+      obtainedAt: new Date().toISOString(),
+      source: 'starter',
+      finish: 'full_art',
+      isFavorite: false,
+      grade: null,
+      snapshot: demoSnapshot,
+    };
+
+    setOpeningSession({
+      kind: 'pack',
+      title: '🌙 Demo Especial — Eclipse de Absol',
+      accentColor: '#e11d48',
+      setId: demoSnapshot.setId,
+      isDemo: true,
+      cards: [demoOwned],
+    });
+  }, [loadSetCards]);
+
   const gradeCard = useCallback(
     async (
       instanceId: string,
@@ -206,7 +282,7 @@ export function GameProvider({
           tier,
         );
         commitState(outcome.state);
-        container.sound.playGradeComplete(
+        container.sound.playSlabStamp(
           outcome.state.profile.soundEnabled,
           outcome.gradedCard.grade?.overallGrade ?? 8,
         );
@@ -336,6 +412,40 @@ export function GameProvider({
     [runMutation, container, commitState, notify],
   );
 
+  const resetGame = useCallback(async () => {
+    await runMutation(async (current) => {
+      const fresh = await container.gameService.resetGame(current);
+      commitState(fresh);
+      setSelectedCard(null);
+      setOpeningSession(null);
+      notify('Colección reiniciada. ¡A empezar una nueva aventura con 1.000 monedas!', 'success');
+    }, 'No se pudo reiniciar la partida.');
+  }, [runMutation, container, commitState, notify]);
+
+  const refreshPrices = useCallback(async () => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      notify('Sin internet: usando los precios guardados en tu base offline.', 'info');
+      return;
+    }
+    await runMutation(async (current) => {
+      const outcome = await container.gameService.refreshCollectionPrices(current);
+      commitState(outcome.state);
+      if (outcome.checkedCount === 0) {
+        notify('Abrí cartas de las expansiones descargadas para verificar precios online.', 'info');
+      } else if (outcome.updatedCount === 0) {
+        notify(
+          `Verificadas ${outcome.checkedCount} cartas: tus precios locales ya están actualizados.`,
+          'success',
+        );
+      } else {
+        notify(
+          `¡Precios actualizados! Se refrescaron ${outcome.updatedCount} cartas desde TCGdex.`,
+          'success',
+        );
+      }
+    }, 'No se pudieron verificar precios online (usando base offline).');
+  }, [runMutation, container, commitState, notify]);
+
   const openGradingForCard = useCallback((instanceId: string) => {
     setSelectedCard(null);
     setOpeningSession(null);
@@ -347,6 +457,7 @@ export function GameProvider({
     () => ({
       state,
       sets,
+      loadSetCards,
       loading,
       busy,
       activeTab,
@@ -362,6 +473,7 @@ export function GameProvider({
       notify,
       openPack,
       openMysteryBox,
+      launchAbsolDemo,
       gradeCard,
       sellCard,
       sellDuplicates,
@@ -373,11 +485,14 @@ export function GameProvider({
       updateTrainerName,
       exportSaveJson,
       importSaveJson,
+      resetGame,
+      refreshPrices,
       sound: container.sound,
     }),
     [
       state,
       sets,
+      loadSetCards,
       loading,
       busy,
       activeTab,
@@ -389,6 +504,7 @@ export function GameProvider({
       notify,
       openPack,
       openMysteryBox,
+      launchAbsolDemo,
       gradeCard,
       sellCard,
       sellDuplicates,
@@ -400,6 +516,8 @@ export function GameProvider({
       updateTrainerName,
       exportSaveJson,
       importSaveJson,
+      resetGame,
+      refreshPrices,
       container.sound,
     ],
   );

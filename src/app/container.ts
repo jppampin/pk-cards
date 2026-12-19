@@ -1,6 +1,9 @@
 import { createGameService, type GameService } from '@application/use-cases/gameUseCases';
 import type { CardCatalogPort } from '@application/ports';
-import { createTcgdexCatalogAdapter } from '@infrastructure/catalog/tcgdexCatalogAdapter';
+import {
+  createTcgdexCatalogAdapter,
+  createTcgdexPriceLookupAdapter,
+} from '@infrastructure/catalog/tcgdexCatalogAdapter';
 import { createIndexedDbStorageAdapter } from '@infrastructure/storage/indexedDbStorageAdapter';
 import {
   SoundEffectsEngine,
@@ -18,6 +21,7 @@ export interface AppContainer {
 export function createAppContainer(): AppContainer {
   const storage = createIndexedDbStorageAdapter();
   const catalog = createTcgdexCatalogAdapter(storage);
+  const priceLookup = createTcgdexPriceLookupAdapter();
   const random = createWebCryptoRandomAdapter();
   const clock = createSystemClockAdapter();
   const ids = createUuidGeneratorAdapter();
@@ -29,6 +33,7 @@ export function createAppContainer(): AppContainer {
     random,
     clock,
     ids,
+    priceLookup,
   });
 
   return { gameService, catalog, sound };

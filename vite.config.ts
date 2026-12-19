@@ -34,16 +34,24 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/assets\.tcgdex\.net\/.*/i,
+            urlPattern: /\/catalog\/.*\.json$/i,
             handler: 'CacheFirst',
             options: {
-              cacheName: 'tcgdex-card-images',
+              cacheName: 'pokevault-local-catalog',
               expiration: {
-                maxEntries: 500,
-                maxAgeSeconds: 60 * 60 * 24 * 30,
+                maxEntries: 30,
+                maxAgeSeconds: 60 * 60 * 24 * 90,
               },
-              cacheableResponse: {
-                statuses: [0, 200],
+            },
+          },
+          {
+            urlPattern: /\/cards\/.*\.webp$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'pokevault-local-card-images',
+              expiration: {
+                maxEntries: 1600,
+                maxAgeSeconds: 60 * 60 * 24 * 90,
               },
             },
           },

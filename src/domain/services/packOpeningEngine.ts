@@ -6,6 +6,7 @@ import {
 } from '../models/card';
 import type { CardSource, GradingCompany, OwnedCard } from '../models/collection';
 import type { MysteryBoxTier } from '../models/shop';
+import { createPackFreshCondition, rollCardCondition } from './conditionEngine';
 import { gradeCardWithRng, type RandomFn } from './gradingEngine';
 
 export interface MysteryBoxOpeningResult {
@@ -75,6 +76,7 @@ function createOwnedCard(
   source: CardSource,
   nowIso: string,
   generateId: () => string,
+  rng: RandomFn,
 ): OwnedCard {
   return {
     instanceId: generateId(),
@@ -84,6 +86,7 @@ function createOwnedCard(
     finish,
     isFavorite: false,
     grade: null,
+    condition: rollCardCondition(rng),
     snapshot: card,
   };
 }
@@ -104,13 +107,13 @@ export function openBoosterPack(
   // 4 Comunes
   for (let i = 0; i < 4; i += 1) {
     const card = pickByRarityWithFallback(pool, 'common', rng);
-    pulled.push(createOwnedCard(card, 'normal', source, nowIso, generateId));
+    pulled.push(createOwnedCard(card, 'normal', source, nowIso, generateId, rng));
   }
 
   // 3 Infrecuentes
   for (let i = 0; i < 3; i += 1) {
     const card = pickByRarityWithFallback(pool, 'uncommon', rng);
-    pulled.push(createOwnedCard(card, 'normal', source, nowIso, generateId));
+    pulled.push(createOwnedCard(card, 'normal', source, nowIso, generateId, rng));
   }
 
   // 1 Bonus / Energía o Común
@@ -119,7 +122,7 @@ export function openBoosterPack(
     energyOrCommon.length > 0
       ? pickRandom(energyOrCommon, rng)
       : pickByRarityWithFallback(pool, 'common', rng);
-  pulled.push(createOwnedCard(bonusCard, 'normal', source, nowIso, generateId));
+  pulled.push(createOwnedCard(bonusCard, 'normal', source, nowIso, generateId, rng));
 
   // 1 Reverse Holo (Común, Infrecuente o Rara)
   const reverseRarity: RarityTier = rng() > 0.72 ? 'rare' : rng() > 0.35 ? 'uncommon' : 'common';
@@ -131,6 +134,7 @@ export function openBoosterPack(
       source,
       nowIso,
       generateId,
+      rng,
     ),
   );
 
@@ -144,6 +148,7 @@ export function openBoosterPack(
       source,
       nowIso,
       generateId,
+      rng,
     ),
   );
 
@@ -169,6 +174,9 @@ export function openMysteryBox(
   const featuredDef = pickByRarityWithFallback(pool, tier.guaranteedRarity, rng);
   const featuredFinish = determineFinishForRarity(featuredDef.rarityTier, false);
   const isPreGraded = rng() <= tier.preGradedChance;
+  const featuredCondition = isPreGraded
+    ? createPackFreshCondition()
+    : rollCardCondition(rng);
   const grade = isPreGraded
     ? gradeCardWithRng(
         pickRandom(SLAB_COMPANIES, rng),
@@ -176,6 +184,7 @@ export function openMysteryBox(
         rng,
         nowIso,
         tier.preGradedMinGrade,
+        featuredCondition,
       )
     : null;
 
@@ -187,6 +196,7 @@ export function openMysteryBox(
     finish: featuredFinish,
     isFavorite: false,
     grade,
+    condition: featuredCondition,
     snapshot: featuredDef,
   };
 

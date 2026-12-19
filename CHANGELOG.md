@@ -1,0 +1,29 @@
+# Changelog
+
+Todos los cambios relevantes de **PokéVault (`pk-cards`)** se documentan en este archivo siguiendo [Keep a Changelog 1.1.0](https://keepachangelog.com/es-ES/1.1.0/) y [Versionado Semántico](https://semver.org/lang/es/).
+
+## [Unreleased]
+
+## [1.1.0] - 2026-12-19
+
+### Added
+- **Motor cinematográfico 3D en HTML5 Canvas a 60fps (`CinematicCanvasVfx.tsx`):** proyección 3D de partículas con mezcla aditiva (`lighter`), rayos fractales procedimentales con ramificaciones, anillos volumétricos, haces de luz, barras cinematográficas (*letterbox*) y sacudida real de cámara al impacto.
+- **Cinemática exclusiva de Eclipse Lunar para Absol (`AbsolRevealCinematic.tsx`):** luna sangrienta con corona de plasma animada, ojos carmesí con *lens flare*, plumas plateadas en 3D, triple Tajo Umbrío en pantalla completa, supernova de 220 partículas, arpa lunar sintetizada, botón **Demo: Eclipse de Absol** en la Tienda y repetición desde el detalle de cualquier variante de Absol.
+- **Apertura 3D real de Mystery Box y rasgado progresivo de sobres (`BoosterPackArt.tsx`, `PackOpeningModal.tsx`):** cofre isométrico 3D (`preserve-3d`) con tapa abisagrada (`rotateX(-132deg)`), cerradura que se desprende, haz volumétrico vertical y fuente de partículas; tira superior de sobres rasgable progresivamente de izquierda a derecha con chispas y sonido de papel metálico.
+- **Animaciones elementales por tipo de Pokémon (`ElementalRevealFx.tsx`):** fuego, agua, rayos, planta, psíquico, dragón, lucha, oscuro, metal y cósmico sincronizados con la carga de silueta, amagues cromáticos y estallido.
+- **Catálogo offline ampliado a 10 expansiones (2.051 cartas) + precios online opcionales:** script `scripts/sync-offline-catalog.mjs` (`npm run sync:catalog`) con 9 expansiones descargadas (`sv03.5`, `sv03`, `sv02`, `sv01`, `swsh7`, `base1`, `me01` Megaevolución, `xyp` XY Promos y `B1` Mega Rising = 2.015 cartas y 12 variantes de Absol) más 36 cartas embebidas de Kanto; puerto `PriceLookupPort` y botón **Actualizar precios** en el Álbum.
+- **Sistema de fallas físicas y Lupa de Zoom (`1×–3×`):** motor `conditionEngine.ts` con 5 tipos de defectos visibles (*off-center*, esquinas blanqueadas, desgaste de bordes, rayones y líneas de impresión) conectados a las sub-notas de `gradingEngine.ts`, y modal `CardZoomModal.tsx` con arrastre, guía de centrado y marcadores de fallas.
+- **Experiencia visual de juego (PokéVault v2) y reinicio seguro:** tipografía redondeada (`Fredoka` + `Nunito`), botones táctiles 3D, álbum físico con tapa personalizable, anillos metálicos, hojas `3×3` y espacios vacíos numerados (`BinderPage.tsx`), y caso de uso `resetGame` con doble confirmación en **Perfil**.
+- **Documentación Dual-Audience Docs-as-Code:** portal Diátaxis en `docs/`, 4 ADRs inmutables en `docs/adr/`, `README.md`, `CONTRIBUTING.md`, `llms.txt` y script anti-drift `scripts/check-docs.sh`.
+
+### Fixed
+- **Zoom modal dentro de detalle:** movido `<CardZoomModal>` fuera del backdrop clickeable de `CardDetailModal` y agregado `stopPropagation` para evitar que los botones de zoom cerraran el modal.
+- **Intercepción táctil 3D y gestos móviles:** bloqueo de `pointer-events` en caras ocultas durante volteo 3D, margen seguro para *Slabs*, filtro direccional `dx`/`dy` y manejo de `pointercancel` en swipes.
+- **Concurrencia y validación de guardado:** lock *single-flight* en `GameContext`, cotas numéricas seguras y unicidad de `instanceId` en `saveValidator.ts`, y protección contra envenenamiento de caché offline en `loadSetCards`.
+
+## [1.0.0] - 2026-12-19
+
+### Added
+- Inicialización de **PokéVault (`pk-cards`)** como PWA React 19 + TypeScript + Vite + Tailwind CSS v4 bajo Clean Architecture (`domain`, `application`, `infrastructure`, `app`, `ui`).
+- Motores puros de apertura de sobres (10 cartas), 4 tiers de Mystery Boxes (Bronce, Plata, Oro, Mítica), gradeo `PKA`/`PSA`/`BGS` con sub-notas, valuación de mercado, misiones coleccionables y validador estricto de respaldos JSON (`schemaVersion: 1`).
+- Persistencia local en IndexedDB (`pokevault-db`) con respaldo en `localStorage`, efectos de sonido sintetizados con Web Audio API y suite inicial de pruebas unitarias con Vitest.

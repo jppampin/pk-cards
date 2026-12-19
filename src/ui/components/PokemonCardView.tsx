@@ -6,13 +6,14 @@ import {
   type CardDefinition,
   type RarityTier,
 } from '@domain/models/card';
-import type { OwnedCard } from '@domain/models/collection';
+import type { CardCondition, CardDefect, OwnedCard } from '@domain/models/collection';
 import { computeOwnedCardValueUsd } from '@domain/services/valuationEngine';
 
 interface PokemonCardViewProps {
   readonly card: OwnedCard;
   readonly interactive?: boolean;
   readonly showMetaFooter?: boolean;
+  readonly highlightDefects?: boolean;
   readonly size?: 'sm' | 'md' | 'lg';
   readonly onClick?: () => void;
 }
@@ -98,10 +99,127 @@ function FallbackArtwork({ snapshot }: { snapshot: CardDefinition }) {
   );
 }
 
+function DefectOverlays({
+  condition,
+  highlightDefects,
+}: {
+  condition?: CardCondition;
+  highlightDefects: boolean;
+}) {
+  if (!condition || condition.defects.length === 0) return null;
+
+  const opacityFor = (severity: CardDefect['severity'], base: number) =>
+    severity === 'heavy' ? Math.min(1, base * 1.45) : severity === 'moderate' ? base : base * 0.65;
+
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+      {condition.defects.map((defect, idx) => {
+        const key = `${defect.kind}-${idx}`;
+
+        if (defect.kind === 'whitened_corners') {
+          const isLeft = defect.position.xPct < 50;
+          const isTop = defect.position.yPct < 50;
+          const size = defect.severity === 'heavy' ? 28 : defect.severity === 'moderate' ? 20 : 14;
+          return (
+            <div
+              key={key}
+              className="absolute"
+              style={{
+                left: isLeft ? 0 : undefined,
+                right: isLeft ? undefined : 0,
+                top: isTop ? 0 : undefined,
+                bottom: isTop ? undefined : 0,
+                width: `${size}px`,
+                height: `${size}px`,
+                opacity: opacityFor(defect.severity, 0.72),
+                background: `radial-gradient(circle at ${isLeft ? '0%' : '100%'} ${isTop ? '0%' : '100%'}, rgba(248,250,252,0.95) 0%, rgba(226,232,240,0.55) 45%, transparent 72%)`,
+              }}
+            />
+          );
+        }
+
+        if (defect.kind === 'edge_wear') {
+          const isLeft = defect.position.xPct < 50;
+          const h = defect.severity === 'heavy' ? 42 : defect.severity === 'moderate' ? 28 : 18;
+          return (
+            <div
+              key={key}
+              className="absolute"
+              style={{
+                left: isLeft ? 0 : undefined,
+                right: isLeft ? undefined : 0,
+                top: `${Math.max(10, Math.min(72, defect.position.yPct))}%`,
+                width: defect.severity === 'heavy' ? '6px' : '4px',
+                height: `${h}%`,
+                opacity: opacityFor(defect.severity, 0.7),
+                background:
+                  'linear-gradient(180deg, transparent 0%, rgba(241,245,249,0.95) 25%, rgba(203,213,225,0.85) 75%, transparent 100%)',
+              }}
+            />
+          );
+        }
+
+        if (defect.kind === 'surface_scratch') {
+          const len = defect.severity === 'heavy' ? 54 : defect.severity === 'moderate' ? 38 : 26;
+          return (
+            <div
+              key={key}
+              className="absolute origin-center"
+              style={{
+                left: `${defect.position.xPct}%`,
+                top: `${defect.position.yPct}%`,
+                width: `${len}%`,
+                height: defect.severity === 'heavy' ? '2px' : '1.25px',
+                transform: 'translate(-50%, -50%) rotate(-32deg)',
+                opacity: opacityFor(defect.severity, 0.65),
+                background:
+                  'linear-gradient(90deg, transparent, rgba(255,255,255,0.95), rgba(226,232,240,0.4), transparent)',
+                boxShadow: '0 0 3px rgba(15,23,42,0.75)',
+              }}
+            />
+          );
+        }
+
+        if (defect.kind === 'print_line') {
+          return (
+            <div
+              key={key}
+              className="absolute inset-x-0"
+              style={{
+                top: `${defect.position.yPct}%`,
+                height: defect.severity === 'heavy' ? '2px' : '1px',
+                opacity: opacityFor(defect.severity, 0.52),
+                background:
+                  'linear-gradient(90deg, rgba(255,255,255,0.15), rgba(255,255,255,0.85), rgba(148,163,184,0.45), rgba(255,255,255,0.15))',
+              }}
+            />
+          );
+        }
+
+        return null;
+      })}
+
+      {highlightDefects
+        ? condition.defects.map((defect, idx) => (
+            <div
+              key={`pin-${defect.kind}-${idx}`}
+              className="absolute h-8 w-8 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-rose-400 bg-rose-500/20 shadow-[0_0_12px_rgba(251,113,133,0.9)]"
+              style={{
+                left: `${Math.max(9, Math.min(91, defect.position.xPct))}%`,
+                top: `${Math.max(9, Math.min(91, defect.position.yPct))}%`,
+              }}
+            />
+          ))
+        : null}
+    </div>
+  );
+}
+
 export function PokemonCardView({
   card,
   interactive = true,
   showMetaFooter = true,
+  highlightDefects = false,
   size = 'md',
   onClick,
 }: PokemonCardViewProps) {
@@ -153,6 +271,10 @@ export function PokemonCardView({
         ? 'bg-gradient-to-r from-amber-500 to-yellow-300 border-yellow-100 text-slate-950'
         : 'bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 border-indigo-300/70 text-white';
 
+  const offsetX = card.condition?.centeringOffsetX ?? 0;
+  const offsetY = card.condition?.centeringOffsetY ?? 0;
+  const hasOffCenter = offsetX !== 0 || offsetY !== 0;
+
   const cardInner = (
     <div
       className={`relative aspect-[2.5/3.5] w-full overflow-hidden rounded-xl border ${
@@ -161,24 +283,37 @@ export function PokemonCardView({
           : card.snapshot.rarityTier === 'ultra_rare'
             ? 'border-fuchsia-400/70 shadow-[0_0_20px_rgba(217,70,239,0.28)]'
             : 'border-white/15 shadow-lg'
-      } bg-slate-900`}
+      } ${hasOffCenter ? 'bg-amber-300/85' : 'bg-slate-900'}`}
     >
-      {card.snapshot.imageUrl && !imgFailed ? (
-        <img
-          src={card.snapshot.imageUrl}
-          alt={card.snapshot.name}
-          loading="lazy"
-          draggable={false}
-          onError={() => setImgFailed(true)}
-          className="h-full w-full object-cover select-none"
-        />
-      ) : (
-        <FallbackArtwork snapshot={card.snapshot} />
-      )}
+      <div
+        className="h-full w-full"
+        style={
+          hasOffCenter
+            ? {
+                transform: `translate(${(offsetX * 0.45).toFixed(2)}%, ${(offsetY * 0.45).toFixed(2)}%) scale(0.975)`,
+              }
+            : undefined
+        }
+      >
+        {card.snapshot.imageUrl && !imgFailed ? (
+          <img
+            src={card.snapshot.imageUrl}
+            alt={card.snapshot.name}
+            loading="lazy"
+            draggable={false}
+            onError={() => setImgFailed(true)}
+            className="h-full w-full object-cover select-none"
+          />
+        ) : (
+          <FallbackArtwork snapshot={card.snapshot} />
+        )}
+      </div>
 
       {isHolo ? (
         <div className={`pointer-events-none absolute inset-0 ${foilClass}`} />
       ) : null}
+
+      <DefectOverlays condition={card.condition} highlightDefects={highlightDefects} />
 
       {card.isFavorite ? (
         <span

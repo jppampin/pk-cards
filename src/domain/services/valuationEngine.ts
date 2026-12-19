@@ -35,7 +35,9 @@ export function getGradeMultiplier(overallGrade: number, isPristine: boolean): n
   if (overallGrade === 8) return 1.35;
   if (overallGrade === 7) return 1.05;
   if (overallGrade === 6) return 0.85;
-  return 0.7;
+  if (overallGrade === 5) return 0.72;
+  if (overallGrade === 4) return 0.6;
+  return 0.5;
 }
 
 export function computeCardValueUsd(

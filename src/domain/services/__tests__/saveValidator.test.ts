@@ -86,7 +86,7 @@ describe('saveValidator', () => {
     expect(() => parseAndValidateGameState('{"__proto__":{"polluted":true}}')).toThrow();
   });
 
-  it('rejects duplicate instanceIds and out-of-range subgrades', () => {
+  it('rejects duplicate instanceIds, out-of-range subgrades, or invalid card condition', () => {
     const dupState = { ...validState, collection: [sampleOwned, sampleOwned] };
     expect(() => parseAndValidateGameState(JSON.stringify(dupState))).toThrow();
 
@@ -103,5 +103,44 @@ describe('saveValidator', () => {
       ],
     };
     expect(() => parseAndValidateGameState(JSON.stringify(badSubgrade))).toThrow();
+
+    const validWithCondition = {
+      ...validState,
+      collection: [
+        {
+          ...sampleOwned,
+          condition: {
+            centeringOffsetX: 6,
+            centeringOffsetY: -4,
+            defects: [
+              {
+                kind: 'whitened_corners',
+                severity: 'minor',
+                label: 'Puntito blanco en esquina',
+                impactArea: 'corners',
+                position: { xPct: 92, yPct: 8 },
+              },
+            ],
+          },
+        },
+      ],
+    };
+    const parsedCond = parseAndValidateGameState(JSON.stringify(validWithCondition));
+    expect(parsedCond.collection[0].condition?.defects).toHaveLength(1);
+
+    const badCondition = {
+      ...validState,
+      collection: [
+        {
+          ...sampleOwned,
+          condition: {
+            centeringOffsetX: 99,
+            centeringOffsetY: 0,
+            defects: [],
+          },
+        },
+      ],
+    };
+    expect(() => parseAndValidateGameState(JSON.stringify(badCondition))).toThrow();
   });
 });

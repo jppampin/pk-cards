@@ -4,6 +4,7 @@ import {
   Coins,
   Copy,
   Download,
+  RotateCcw,
   Smartphone,
   Trophy,
   Upload,
@@ -20,11 +21,13 @@ export function ProfilePage() {
     updateTrainerName,
     exportSaveJson,
     importSaveJson,
+    resetGame,
     notify,
   } = useGame();
 
   const [nameInput, setNameInput] = useState(state?.profile.trainerName ?? '');
   const [importText, setImportText] = useState('');
+  const [confirmReset, setConfirmReset] = useState(false);
 
   useEffect(() => {
     if (state?.profile.trainerName !== undefined) {
@@ -78,7 +81,7 @@ export function ProfilePage() {
               <p className="text-xs font-bold uppercase tracking-wider text-amber-300">
                 Carnet de Coleccionista
               </p>
-              <h1 className="text-xl font-black text-white">{profile.trainerName}</h1>
+              <h1 className="font-game text-2xl font-bold text-white">{profile.trainerName}</h1>
             </div>
           </div>
 
@@ -99,7 +102,7 @@ export function ProfilePage() {
             />
             <button
               type="submit"
-              className="rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-black text-slate-950 hover:bg-amber-300"
+              className="game-btn rounded-2xl border-amber-600 bg-amber-400 px-4 py-2 text-xs font-black text-slate-950"
             >
               Guardar
             </button>
@@ -177,7 +180,7 @@ export function ProfilePage() {
                       type="button"
                       disabled={busy}
                       onClick={() => void claimMission(mission.id)}
-                      className="rounded-xl bg-amber-400 px-4 py-1.5 text-xs font-black text-slate-950 shadow hover:bg-amber-300"
+                      className="game-btn rounded-2xl border-amber-600 bg-amber-400 px-4 py-1.5 text-xs font-black text-slate-950 shadow"
                     >
                       Reclamar +{mission.rewardCoins}
                     </button>
@@ -255,6 +258,57 @@ export function ProfilePage() {
               Importar partida pegada
             </button>
           ) : null}
+        </div>
+      </section>
+
+      {/* Reset Collection Zone */}
+      <section className="rounded-3xl border border-rose-500/25 bg-rose-950/20 p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-black text-rose-200">
+              Reiniciar colección desde cero
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-400">
+              Borra tus cartas actuales, estadísticas y misiones, y te devuelve 1.000 monedas
+              iniciales (conserva tu nombre de entrenadora). Tip: podés descargar un respaldo{' '}
+              <code className="text-slate-300">.json</code> arriba antes.
+            </p>
+          </div>
+
+          {confirmReset ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-extrabold text-rose-200">
+                ¿Seguro? Se borrarán {collection.length} cartas:
+              </span>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  setConfirmReset(false);
+                  await resetGame();
+                }}
+                className="game-btn rounded-xl border-rose-900 bg-rose-600 px-4 py-2 text-xs font-black text-white disabled:opacity-50"
+              >
+                Sí, empezar de cero
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmReset(false)}
+                className="rounded-xl bg-white/10 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/20"
+              >
+                Cancelar
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmReset(true)}
+              className="game-btn inline-flex items-center gap-1.5 rounded-2xl border-rose-900 bg-rose-600/80 px-4 py-2.5 text-xs font-black text-white"
+            >
+              <RotateCcw className="h-4 w-4" />
+              Reiniciar colección
+            </button>
+          )}
         </div>
       </section>
 

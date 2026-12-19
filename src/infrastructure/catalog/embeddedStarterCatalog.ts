@@ -12,11 +12,9 @@ export const EMBEDDED_SET_SUMMARY: SetSummary = {
   accentColor: '#f59e0b',
 };
 
-const BASE_IMG = (localId: number) =>
-  `https://assets.tcgdex.net/en/base/base1/${localId}/high.webp`;
+const BASE_IMG = (localId: number) => `/cards/base1/${localId}.webp`;
 
-const SV151_IMG = (localId: string) =>
-  `https://assets.tcgdex.net/es/sv/sv03.5/${localId}/high.webp`;
+const SV151_IMG = (localId: string) => `/cards/sv03.5/${localId}.webp`;
 
 export const EMBEDDED_KANTO_CARDS: readonly CardDefinition[] = [
   // Secret Rares (3)
@@ -767,7 +765,7 @@ export const EMBEDDED_KANTO_CARDS: readonly CardDefinition[] = [
     attacks: [],
     weaknesses: [],
     description: 'Aporta Energía Rayo para potenciar los ataques de tus Pokémon.',
-    imageUrl: BASE_IMG(100),
+    imageUrl: '/cards/sv01/257.webp',
     baseMarketValueUsd: 0.2,
   },
 ];

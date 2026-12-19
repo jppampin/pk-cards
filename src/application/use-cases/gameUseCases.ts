@@ -32,6 +32,7 @@ import type {
   CardCatalogPort,
   ClockPort,
   IdGeneratorPort,
+  PriceLookupPort,
   RandomPort,
   StoragePort,
 } from '../ports';
@@ -42,6 +43,13 @@ export interface GameDependencies {
   readonly random: RandomPort;
   readonly clock: ClockPort;
   readonly ids: IdGeneratorPort;
+  readonly priceLookup?: PriceLookupPort;
+}
+
+export interface RefreshPricesOutcome {
+  readonly state: GameState;
+  readonly updatedCount: number;
+  readonly checkedCount: number;
 }
 
 export interface PackOpeningOutcome {
@@ -330,6 +338,8 @@ export function createGameService(deps: GameDependencies) {
         serviceTier,
         () => deps.random.next(),
         deps.clock.nowIso(),
+        undefined,
+        target.condition,
       );
       const gradedCard: OwnedCard = { ...target, grade: report };
       const nextCollection = state.collection.map((card) =>
@@ -519,6 +529,86 @@ export function createGameService(deps: GameDependencies) {
     async importSave(rawJson: string): Promise<GameState> {
       const validated = parseAndValidateGameState(rawJson);
       return persist(validated);
+    },
+
+    async resetGame(state: GameState): Promise<GameState> {
+      const fresh = createInitialGameState();
+      const resetState: GameState = {
+        ...fresh,
+        profile: {
+          ...fresh.profile,
+          trainerName: state.profile.trainerName,
+          soundEnabled: state.profile.soundEnabled,
+        },
+      };
+      return persist(resetState);
+    },
+
+    async refreshCollectionPrices(state: GameState): Promise<RefreshPricesOutcome> {
+      if (!deps.priceLookup || state.collection.length === 0) {
+        return { state, updatedCount: 0, checkedCount: 0 };
+      }
+
+      const uniqueIds = Array.from(
+        new Set(
+          state.collection
+            .map((c) => c.cardId)
+            .filter((id) => !id.startsWith('kanto-')),
+        ),
+      );
+
+      if (uniqueIds.length === 0) {
+        return { state, updatedCount: 0, checkedCount: 0 };
+      }
+
+      const priceMap = new Map<string, number>();
+      let cursor = 0;
+      const worker = async () => {
+        while (cursor < uniqueIds.length) {
+          const idx = cursor;
+          cursor += 1;
+          const cardId = uniqueIds[idx];
+          const livePrice = await deps.priceLookup!.fetchLivePriceUsd(cardId);
+          if (typeof livePrice === 'number' && Number.isFinite(livePrice) && livePrice > 0) {
+            priceMap.set(cardId, Math.round(livePrice * 100) / 100);
+          }
+        }
+      };
+
+      await Promise.all(
+        Array.from({ length: Math.min(HYDRATION_CONCURRENCY, uniqueIds.length) }, () => worker()),
+      );
+
+      if (priceMap.size === 0) {
+        return { state, updatedCount: 0, checkedCount: uniqueIds.length };
+      }
+
+      let updatedCount = 0;
+      const nextCollection = state.collection.map((card) => {
+        const freshPrice = priceMap.get(card.cardId);
+        if (freshPrice === undefined || freshPrice === card.snapshot.baseMarketValueUsd) {
+          return card;
+        }
+        updatedCount += 1;
+        return {
+          ...card,
+          snapshot: {
+            ...card.snapshot,
+            baseMarketValueUsd: freshPrice,
+          },
+        };
+      });
+
+      if (updatedCount === 0) {
+        return { state, updatedCount: 0, checkedCount: uniqueIds.length };
+      }
+
+      const nextState = await persist({
+        ...state,
+        collection: nextCollection,
+      });
+
+      return { state: nextState, updatedCount, checkedCount: uniqueIds.length };
     },
   };
 }

@@ -1,7 +1,7 @@
 {
   "name": "pk-cards",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "sync:catalog": "node scripts/sync-offline-catalog.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.475.0",

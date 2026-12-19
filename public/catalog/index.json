@@ -1,0 +1,86 @@
+{
+  "syncedAt": "2026-12-19T18:01:26.890Z",
+  "sets": [
+    {
+      "id": "sv03.5",
+      "name": "151",
+      "releaseDate": "2023-09-22",
+      "totalCards": 207,
+      "source": "offline",
+      "packPriceCoins": 150,
+      "accentColor": "#ec4899"
+    },
+    {
+      "id": "sv03",
+      "name": "Llamas Obsidianas",
+      "releaseDate": "2023-08-11",
+      "totalCards": 230,
+      "source": "offline",
+      "packPriceCoins": 140,
+      "accentColor": "#f97316"
+    },
+    {
+      "id": "sv02",
+      "name": "Evoluciones en Paldea",
+      "releaseDate": "2023-06-09",
+      "totalCards": 279,
+      "source": "offline",
+      "packPriceCoins": 130,
+      "accentColor": "#10b981"
+    },
+    {
+      "id": "sv01",
+      "name": "Escarlata y Púrpura",
+      "releaseDate": "2023-03-31",
+      "totalCards": 258,
+      "source": "offline",
+      "packPriceCoins": 120,
+      "accentColor": "#6366f1"
+    },
+    {
+      "id": "swsh7",
+      "name": "Cielos Evolutivos",
+      "releaseDate": "2021-08-27",
+      "totalCards": 237,
+      "source": "offline",
+      "packPriceCoins": 180,
+      "accentColor": "#06b6d4"
+    },
+    {
+      "id": "base1",
+      "name": "Edición Básica",
+      "releaseDate": "1999-01-09",
+      "totalCards": 69,
+      "source": "offline",
+      "packPriceCoins": 220,
+      "accentColor": "#eab308"
+    },
+    {
+      "id": "me01",
+      "name": "Megaevolución",
+      "releaseDate": "2025-09-26",
+      "totalCards": 188,
+      "source": "offline",
+      "packPriceCoins": 170,
+      "accentColor": "#e11d48"
+    },
+    {
+      "id": "xyp",
+      "name": "XY Cartas de promoción",
+      "releaseDate": "2013-10-12",
+      "totalCards": 216,
+      "source": "offline",
+      "packPriceCoins": 190,
+      "accentColor": "#8b5cf6"
+    },
+    {
+      "id": "B1",
+      "name": "Mega Rising (Pocket)",
+      "releaseDate": "2025-10-30",
+      "totalCards": 331,
+      "source": "offline",
+      "packPriceCoins": 180,
+      "accentColor": "#be123c"
+    }
+  ]
+}

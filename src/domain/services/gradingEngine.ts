@@ -1,4 +1,7 @@
 import type {
+  CardCondition,
+  CardDefectSeverity,
+  DefectImpactArea,
   GradingCompany,
   GradingReport,
   GradingServiceTier,
@@ -8,30 +11,69 @@ import { getGradeMultiplier } from './valuationEngine';
 
 export type RandomFn = () => number;
 
+const SEVERITY_PENALTIES: Record<CardDefectSeverity, { drop: number; cap: number }> = {
+  minor: { drop: 1.0, cap: 9.0 },
+  moderate: { drop: 2.5, cap: 7.5 },
+  heavy: { drop: 4.5, cap: 5.5 },
+};
+
 function clampUnit(value: number): number {
   if (!Number.isFinite(value)) return 0.5;
   return Math.min(0.999999, Math.max(0, value));
 }
 
-function rollSubgrade(rng: RandomFn, serviceTier: GradingServiceTier, minGrade?: number): number {
+function roundToHalf(value: number): number {
+  return Math.round(value * 2) / 2;
+}
+
+function computeAreaPenalty(
+  area: DefectImpactArea,
+  condition?: CardCondition,
+): { totalDrop: number; maxCap: number } {
+  if (!condition || condition.defects.length === 0) {
+    return { totalDrop: 0, maxCap: 10 };
+  }
+
+  let totalDrop = 0;
+  let maxCap = 10;
+
+  for (const defect of condition.defects) {
+    if (defect.impactArea !== area) continue;
+    const penalty = SEVERITY_PENALTIES[defect.severity];
+    totalDrop += penalty.drop;
+    maxCap = Math.min(maxCap, penalty.cap);
+  }
+
+  return { totalDrop, maxCap };
+}
+
+function rollSubgrade(
+  area: DefectImpactArea,
+  rng: RandomFn,
+  serviceTier: GradingServiceTier,
+  minGrade?: number,
+  condition?: CardCondition,
+): number {
   const roll = clampUnit(rng());
-  const prestigeBoost = serviceTier === 'prestige' ? 0.08 : 0;
+  const prestigeBoost = serviceTier === 'prestige' ? 0.06 : 0;
   const adjusted = Math.min(0.999999, roll + prestigeBoost);
 
-  let score: number;
-  if (adjusted >= 0.94) score = 10;
-  else if (adjusted >= 0.8) score = 9.5;
-  else if (adjusted >= 0.58) score = 9;
-  else if (adjusted >= 0.36) score = 8.5;
-  else if (adjusted >= 0.2) score = 8;
-  else if (adjusted >= 0.1) score = 7;
-  else if (adjusted >= 0.04) score = 6;
-  else score = 5;
+  let baseScore: number;
+  if (adjusted >= 0.9) baseScore = 10;
+  else if (adjusted >= 0.72) baseScore = 9.5;
+  else if (adjusted >= 0.48) baseScore = 9;
+  else if (adjusted >= 0.28) baseScore = 8.5;
+  else if (adjusted >= 0.14) baseScore = 8;
+  else if (adjusted >= 0.06) baseScore = 7;
+  else baseScore = 6;
+
+  const { totalDrop, maxCap } = computeAreaPenalty(area, condition);
+  const penalized = Math.min(maxCap, Math.max(2, roundToHalf(baseScore - totalDrop)));
 
   if (minGrade !== undefined) {
-    return Math.max(minGrade, score);
+    return Math.max(minGrade, penalized);
   }
-  return score;
+  return penalized;
 }
 
 function formatGradeLabel(overallGrade: number, isPristine: boolean): string {
@@ -41,7 +83,10 @@ function formatGradeLabel(overallGrade: number, isPristine: boolean): string {
   if (overallGrade === 8) return 'NM-MT 8';
   if (overallGrade === 7) return 'NEAR MINT 7';
   if (overallGrade === 6) return 'EX-MT 6';
-  return `EXCELLENT ${overallGrade}`;
+  if (overallGrade === 5) return 'EXCELLENT 5';
+  if (overallGrade === 4) return 'VG-EX 4';
+  if (overallGrade === 3) return 'VERY GOOD 3';
+  return `GOOD ${overallGrade}`;
 }
 
 function generateCertNumber(company: GradingCompany, rng: RandomFn): string {
@@ -55,17 +100,31 @@ export function gradeCardWithRng(
   rng: RandomFn,
   nowIso: string,
   minGrade?: number,
+  condition?: CardCondition,
 ): GradingReport {
   const subgrades: Subgrades = {
-    centering: rollSubgrade(rng, serviceTier, minGrade),
-    corners: rollSubgrade(rng, serviceTier, minGrade),
-    edges: rollSubgrade(rng, serviceTier, minGrade),
-    surface: rollSubgrade(rng, serviceTier, minGrade),
+    centering: rollSubgrade('centering', rng, serviceTier, minGrade, condition),
+    corners: rollSubgrade('corners', rng, serviceTier, minGrade, condition),
+    edges: rollSubgrade('edges', rng, serviceTier, minGrade, condition),
+    surface: rollSubgrade('surface', rng, serviceTier, minGrade, condition),
   };
 
-  const average =
-    (subgrades.centering + subgrades.corners + subgrades.edges + subgrades.surface) / 4;
-  const rawOverall = Math.min(10, Math.max(minGrade ?? 5, Math.round(average)));
+  const scores = [
+    subgrades.centering,
+    subgrades.corners,
+    subgrades.edges,
+    subgrades.surface,
+  ];
+  const average = scores.reduce((sum, s) => sum + s, 0) / 4;
+  const lowest = Math.min(...scores);
+
+  // Like real PSA/BGS grading, a severely damaged area caps the final overall grade.
+  const lowestCap = Math.min(10, Math.ceil(lowest + 1.5));
+  const rawOverall = Math.min(
+    10,
+    lowestCap,
+    Math.max(minGrade ?? 2, Math.round(average)),
+  );
   const isPristine =
     rawOverall === 10 &&
     subgrades.centering === 10 &&

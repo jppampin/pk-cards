@@ -3,14 +3,60 @@
 @layer base {
   html,
   body {
+    font-family: 'Nunito', ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif;
     overscroll-behavior-y: none;
     -webkit-tap-highlight-color: transparent;
   }
+
+  h1,
+  h2,
+  h3,
+  .font-game {
+    font-family: 'Fredoka', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
+  }
+}
+
+/* Living Game Arena Background */
+.game-arena-bg {
+  background-color: #090d1f;
+  background-image:
+    radial-gradient(circle at 18% 8%, rgba(99, 102, 241, 0.34), transparent 42%),
+    radial-gradient(circle at 84% 12%, rgba(236, 72, 153, 0.24), transparent 38%),
+    radial-gradient(circle at 50% 92%, rgba(245, 158, 11, 0.16), transparent 45%),
+    radial-gradient(rgba(255, 255, 255, 0.045) 1.2px, transparent 1.2px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 26px 26px;
+}
+
+/* Tactile 3D Game Buttons */
+.game-btn {
+  position: relative;
+  border-bottom-width: 4px;
+  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), filter 0.15s ease, box-shadow 0.15s ease;
+}
+
+.game-btn::before {
+  content: '';
+  position: absolute;
+  inset: 2px 6px auto 6px;
+  height: 36%;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+
+.game-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.game-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  border-bottom-width: 1px;
 }
 
 /* 3D Holographic Card Physics & Foil Shaders */
 .holo-perspective {
-  perspective: 900px;
+  perspective: 1000px;
 }
 
 .holo-card {
@@ -30,25 +76,26 @@
 }
 
 .holo-foil {
-  background: radial-gradient(
+  background:
+    radial-gradient(
       circle at var(--mx) var(--my),
-      rgba(255, 255, 255, 0.55) 0%,
-      rgba(255, 255, 255, 0.12) 26%,
+      rgba(255, 255, 255, 0.58) 0%,
+      rgba(255, 255, 255, 0.12) 28%,
       transparent 60%
     ),
     linear-gradient(
       115deg,
       transparent 18%,
-      rgba(255, 0, 128, 0.35) 36%,
-      rgba(255, 230, 0, 0.42) 48%,
-      rgba(0, 255, 213, 0.38) 60%,
-      rgba(124, 58, 237, 0.35) 72%,
+      rgba(255, 0, 128, 0.38) 36%,
+      rgba(255, 230, 0, 0.45) 48%,
+      rgba(0, 255, 213, 0.4) 60%,
+      rgba(124, 58, 237, 0.38) 72%,
       transparent 88%
     );
   background-size: 220% 220%;
   background-position: var(--mx) var(--my);
   mix-blend-mode: color-dodge;
-  opacity: calc(0.32 + var(--opacity) * 0.55);
+  opacity: calc(0.35 + var(--opacity) * 0.55);
   transition: opacity 0.25s ease;
 }
 
@@ -56,34 +103,840 @@
   background: linear-gradient(
     125deg,
     transparent 20%,
-    rgba(226, 232, 240, 0.42) 45%,
-    rgba(125, 211, 252, 0.36) 55%,
+    rgba(226, 232, 240, 0.44) 45%,
+    rgba(125, 211, 252, 0.38) 55%,
     transparent 78%
   );
   background-size: 200% 200%;
   background-position: var(--mx) var(--my);
   mix-blend-mode: screen;
-  opacity: calc(0.24 + var(--opacity) * 0.45);
+  opacity: calc(0.26 + var(--opacity) * 0.45);
 }
 
 .holo-foil-fullart {
-  background: radial-gradient(
+  background:
+    radial-gradient(
       circle at var(--mx) var(--my),
-      rgba(255, 250, 200, 0.72) 0%,
-      rgba(251, 191, 36, 0.25) 28%,
+      rgba(255, 250, 200, 0.74) 0%,
+      rgba(251, 191, 36, 0.28) 28%,
       transparent 62%
     ),
     conic-gradient(
       from 45deg at var(--mx) var(--my),
-      rgba(255, 0, 128, 0.4),
-      rgba(255, 180, 0, 0.45),
-      rgba(56, 189, 248, 0.45),
-      rgba(168, 85, 247, 0.45),
-      rgba(255, 0, 128, 0.4)
+      rgba(255, 0, 128, 0.42),
+      rgba(255, 180, 0, 0.48),
+      rgba(56, 189, 248, 0.48),
+      rgba(168, 85, 247, 0.48),
+      rgba(255, 0, 128, 0.42)
     );
   mix-blend-mode: color-dodge;
-  opacity: calc(0.4 + var(--opacity) * 0.5);
-  animation: holo-idle 6s ease-in-out infinite;
+  opacity: calc(0.42 + var(--opacity) * 0.5);
+  animation: holo-idle 5.5s ease-in-out infinite;
+}
+
+/* 3D Card Flip System (Face-down <-> Face-up) */
+.flip-scene {
+  perspective: 1400px;
+}
+
+.flip-card {
+  position: relative;
+  width: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.72s cubic-bezier(0.22, 1.15, 0.36, 1);
+  will-change: transform;
+}
+
+.flip-card.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flip-face-back {
+  transform: rotateY(180deg);
+}
+
+/* Pack Rip & Foil Crimp */
+.foil-crimp {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.28) 0px,
+    rgba(255, 255, 255, 0.28) 3px,
+    rgba(0, 0, 0, 0.22) 3px,
+    rgba(0, 0, 0, 0.22) 6px
+  );
+}
+
+.pack-gloss {
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.26) 38%,
+    rgba(255, 255, 255, 0.04) 48%,
+    transparent 62%
+  );
+}
+
+@keyframes pack-tear-top {
+  0% {
+    transform: translateY(-22px) rotate(-18deg) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-120px) translateX(70px) rotate(-32deg) scale(0.86);
+    opacity: 0;
+  }
+}
+
+.animate-pack-tear {
+  animation: pack-tear-top 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes tear-spark {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--sx, -18px), var(--sy, -28px)) scale(0.2);
+  }
+}
+
+.animate-tear-spark {
+  animation: tear-spark 0.45s ease-out infinite;
+}
+
+/* Elemental Pokémon Reveal Animations */
+@keyframes flame-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(28px) scale(0.7) skewX(-5deg);
+  }
+  30% {
+    opacity: 0.95;
+  }
+  70% {
+    opacity: 0.85;
+    transform: translateY(-48px) scale(1.15) skewX(6deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-105px) scale(0.6) skewX(-4deg);
+  }
+}
+
+.animate-flame-rise {
+  animation: flame-rise 1.05s ease-out var(--delay, 0ms) infinite;
+}
+
+@keyframes lightning-flicker {
+  0%, 100% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  10%, 18% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  24% {
+    opacity: 0.15;
+  }
+  32%, 40% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  52% {
+    opacity: 0;
+  }
+}
+
+.animate-lightning-flicker {
+  animation: lightning-flicker 0.85s linear var(--delay, 0ms) infinite;
+}
+
+@keyframes bubble-rise {
+  0% {
+    opacity: 0;
+    transform: translate(0, 42px) scale(0.45);
+  }
+  25% {
+    opacity: 0.92;
+  }
+  75% {
+    opacity: 0.8;
+    transform: translate(var(--sway, 16px), -55px) scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--sway, 16px) * -0.5), -115px) scale(1.2);
+  }
+}
+
+.animate-bubble-rise {
+  animation: bubble-rise 1.25s ease-out var(--delay, 0ms) infinite;
+}
+
+@keyframes leaf-orbit {
+  0% {
+    opacity: 0;
+    transform: translate(var(--lx0, -90px), var(--ly0, 60px)) rotate(0deg) scale(0.65);
+  }
+  25% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--lx1, 100px), var(--ly1, -90px)) rotate(280deg) scale(1.1);
+  }
+}
+
+.animate-leaf-orbit {
+  animation: leaf-orbit 1.3s ease-in-out var(--delay, 0ms) infinite;
+}
+
+@keyframes psychic-wave {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.45) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.85) rotate(65deg);
+  }
+}
+
+.animate-psychic-wave {
+  animation: psychic-wave 1.1s ease-out var(--delay, 0ms) infinite;
+}
+
+@keyframes elemental-burst-out {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.35) rotate(0deg);
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(1.35) rotate(var(--rot, 90deg));
+  }
+}
+
+.animate-elemental-burst {
+  animation: elemental-burst-out 0.95s cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 0ms) forwards;
+}
+
+/* =========================================================
+   ABSOL SIGNATURE ECLIPSE CINEMATIC (Moonlight + Night Slash)
+   ========================================================= */
+@keyframes absol-moon-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(65px) scale(0.55) rotate(-18deg);
+  }
+  45% {
+    opacity: 0.95;
+    transform: translateY(-6px) scale(1.04) rotate(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(-10px) scale(1.12) rotate(12deg);
+  }
+}
+
+.animate-absol-moon {
+  animation: absol-moon-rise 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes absol-eyes-gleam {
+  0%, 18% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  34%, 72% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  84% {
+    opacity: 0.35;
+    transform: scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.3);
+  }
+}
+
+.animate-absol-eyes {
+  animation: absol-eyes-gleam 2.4s ease-in-out forwards;
+}
+
+@keyframes absol-slash-a {
+  0% {
+    opacity: 0;
+    transform: translate(-40%, -40%) rotate(-38deg) scaleX(0.1);
+  }
+  22% {
+    opacity: 1;
+    transform: translate(0%, 0%) rotate(-38deg) scaleX(1.15);
+  }
+  70% {
+    opacity: 0.9;
+    transform: translate(12%, 12%) rotate(-38deg) scaleX(1.25);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(24%, 24%) rotate(-38deg) scaleX(1.35);
+  }
+}
+
+@keyframes absol-slash-b {
+  0% {
+    opacity: 0;
+    transform: translate(40%, -40%) rotate(38deg) scaleX(0.1);
+  }
+  22% {
+    opacity: 1;
+    transform: translate(0%, 0%) rotate(38deg) scaleX(1.15);
+  }
+  70% {
+    opacity: 0.9;
+    transform: translate(-12%, 12%) rotate(38deg) scaleX(1.25);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-24%, 24%) rotate(38deg) scaleX(1.35);
+  }
+}
+
+.animate-absol-slash-a {
+  animation: absol-slash-a 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-absol-slash-b {
+  animation: absol-slash-b 0.62s cubic-bezier(0.16, 1, 0.3, 1) 110ms forwards;
+}
+
+@keyframes absol-feather-float {
+  0% {
+    opacity: 0;
+    transform: translate(var(--fx0, -120px), var(--fy0, 90px)) rotate(-25deg) scale(0.7);
+  }
+  22% {
+    opacity: 0.95;
+  }
+  80% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--fx1, 120px), var(--fy1, -130px)) rotate(155deg) scale(1.15);
+  }
+}
+
+.animate-absol-feather {
+  animation: absol-feather-float 2.2s ease-in-out var(--delay, 0ms) infinite;
+}
+
+@keyframes absol-whiteout {
+  0% {
+    opacity: 0;
+  }
+  16% {
+    opacity: 1;
+  }
+  52% {
+    opacity: 0.96;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.animate-absol-whiteout {
+  animation: absol-whiteout 1.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes absol-card-emerge {
+  0% {
+    transform: scale(1.28) translateY(-10px);
+    filter: brightness(3) drop-shadow(0 0 40px rgba(244, 63, 94, 1));
+  }
+  40% {
+    transform: scale(1.06) translateY(0);
+    filter: brightness(1.35) drop-shadow(0 0 32px rgba(226, 232, 240, 0.9));
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    filter: brightness(1) drop-shadow(0 0 24px rgba(244, 63, 94, 0.55));
+  }
+}
+
+.animate-absol-emerge {
+  animation: absol-card-emerge 0.95s cubic-bezier(0.22, 1.15, 0.36, 1) forwards;
+}
+
+/* =========================================================
+   CINEMATIC CAMERA SHAKE, LETTERBOX & 3D HEROIC EMERGENCE
+   ========================================================= */
+@keyframes camera-shake-impact {
+  0% { transform: translate(0, 0) scale(1); }
+  12% { transform: translate(-10px, 6px) rotate(-0.6deg) scale(1.015); }
+  25% { transform: translate(11px, -7px) rotate(0.7deg) scale(1.015); }
+  38% { transform: translate(-8px, -5px) rotate(-0.5deg) scale(1.01); }
+  52% { transform: translate(8px, 6px) rotate(0.4deg) scale(1.005); }
+  68% { transform: translate(-5px, 3px) rotate(-0.25deg); }
+  84% { transform: translate(3px, -2px); }
+  100% { transform: translate(0, 0) scale(1); }
+}
+
+.animate-camera-shake {
+  animation: camera-shake-impact 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes camera-shake-triple {
+  0% { transform: translate(0, 0); }
+  8% { transform: translate(-14px, 9px) rotate(-1deg) scale(1.02); }
+  18% { transform: translate(12px, -8px) rotate(0.9deg); }
+  28% { transform: translate(-4px, 2px); }
+  38% { transform: translate(15px, 10px) rotate(1.1deg) scale(1.025); }
+  48% { transform: translate(-13px, -9px) rotate(-1deg); }
+  62% { transform: translate(16px, -11px) rotate(1.2deg) scale(1.03); }
+  74% { transform: translate(-10px, 7px) rotate(-0.7deg); }
+  88% { transform: translate(5px, -4px); }
+  100% { transform: translate(0, 0) scale(1); }
+}
+
+.animate-camera-shake-heavy {
+  animation: camera-shake-triple 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes heroic-3d-emerge {
+  0% {
+    opacity: 0.4;
+    transform: perspective(1400px) translateZ(180px) rotateY(-28deg) rotateX(14deg) scale(1.36);
+    filter: brightness(2.8) saturate(0.5);
+  }
+  38% {
+    opacity: 1;
+    transform: perspective(1400px) translateZ(40px) rotateY(8deg) rotateX(-4deg) scale(1.08);
+    filter: brightness(1.35) saturate(1.2);
+  }
+  72% {
+    transform: perspective(1400px) translateZ(0px) rotateY(-3deg) rotateX(2deg) scale(0.99);
+    filter: brightness(1.06) saturate(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1400px) translateZ(0px) rotateY(0deg) rotateX(0deg) scale(1);
+    filter: brightness(1) saturate(1);
+  }
+}
+
+.animate-heroic-3d-emerge {
+  animation: heroic-3d-emerge 1.05s cubic-bezier(0.22, 1.12, 0.36, 1) forwards;
+}
+
+@keyframes letterbox-in {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+.cinematic-bar-top {
+  transform-origin: top center;
+  animation: letterbox-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.cinematic-bar-bottom {
+  transform-origin: bottom center;
+  animation: letterbox-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes cutscene-title-sweep {
+  0% {
+    opacity: 0;
+    letter-spacing: 0.65em;
+    transform: scale(0.88);
+  }
+  20%, 78% {
+    opacity: 1;
+    letter-spacing: 0.28em;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    letter-spacing: 0.45em;
+    transform: scale(1.08);
+  }
+}
+
+.animate-cutscene-title {
+  animation: cutscene-title-sweep 2.6s ease-in-out forwards;
+}
+
+/* =========================================================
+   TRUE 3D HINGED MYSTERY BOX CHEST OPENING
+   ========================================================= */
+.chest-3d-scene {
+  perspective: 1100px;
+}
+
+.chest-3d-rig {
+  transform-style: preserve-3d;
+}
+
+@keyframes chest-3d-float {
+  0%, 100% {
+    transform: translateY(0px) rotateX(-12deg) rotateY(-18deg);
+  }
+  50% {
+    transform: translateY(-10px) rotateX(-8deg) rotateY(18deg);
+  }
+}
+
+.animate-chest-3d-float {
+  animation: chest-3d-float 4.2s ease-in-out infinite;
+}
+
+@keyframes chest-3d-rumble {
+  0% { transform: rotateX(-12deg) rotateY(0deg) scale(1); }
+  14% { transform: rotateX(-16deg) rotateY(-12deg) translateY(-6px) scale(1.04); }
+  28% { transform: rotateX(-10deg) rotateY(14deg) translateY(2px) scale(1.06); }
+  44% { transform: rotateX(-18deg) rotateY(-16deg) translateY(-10px) scale(1.09); }
+  62% { transform: rotateX(-10deg) rotateY(16deg) translateY(0px) scale(1.12); }
+  80% { transform: rotateX(-20deg) rotateY(-8deg) translateY(-12px) scale(1.15); }
+  100% { transform: rotateX(-14deg) rotateY(0deg) translateY(0px) scale(1.1); }
+}
+
+.animate-chest-3d-rumble {
+  animation: chest-3d-rumble 0.72s ease-in-out infinite;
+}
+
+@keyframes chest-lid-swing {
+  0% {
+    transform: translateZ(92px) rotateX(0deg);
+  }
+  25% {
+    transform: translateZ(92px) rotateX(-32deg);
+  }
+  100% {
+    transform: translateZ(92px) rotateX(-132deg);
+  }
+}
+
+.animate-chest-lid-open {
+  transform-origin: center top;
+  animation: chest-lid-swing 0.75s cubic-bezier(0.22, 1.25, 0.36, 1) forwards;
+}
+
+@keyframes chest-light-pillar {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) scaleY(0.1) scaleX(0.45);
+  }
+  28% {
+    opacity: 1;
+    transform: translateX(-50%) scaleY(1.08) scaleX(1.15);
+  }
+  100% {
+    opacity: 0.95;
+    transform: translateX(-50%) scaleY(1.35) scaleX(1.5);
+  }
+}
+
+.animate-chest-pillar {
+  transform-origin: bottom center;
+  animation: chest-light-pillar 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes chest-lock-pop {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  35% {
+    opacity: 1;
+    transform: translate(-50%, -85%) scale(1.45);
+    filter: brightness(2.8);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -180%) scale(0.4) rotate(45deg);
+  }
+}
+
+.animate-chest-lock-pop {
+  animation: chest-lock-pop 0.52s ease-out forwards;
+}
+
+/* Evolution-Style Silhouette Charge, Color Tease Glimpses & Climax Whiteout */
+.card-silhouette-base img,
+.card-silhouette-base svg {
+  filter: brightness(0.03) contrast(1.45);
+}
+
+/* Regular card: 2 quick color-glimpse teases returning to dark silhouette */
+@keyframes evolution-tease-normal {
+  0%, 24% { filter: brightness(0.03) contrast(1.45); }
+  29% { filter: brightness(0.92) saturate(1.5) contrast(1.15); }
+  36%, 62% { filter: brightness(0.03) contrast(1.45); }
+  68% { filter: brightness(1.15) saturate(1.7) hue-rotate(25deg); }
+  75%, 92% { filter: brightness(0.03) contrast(1.5); }
+  100% { filter: brightness(2.6) saturate(0.2); }
+}
+
+/* Rare / Holo / Ultra / Secret: 4 accelerating chromatic transformation glimpses! */
+@keyframes evolution-tease-epic {
+  0%, 16% { filter: brightness(0.03) contrast(1.5); }
+  20% { filter: brightness(0.85) saturate(1.6) hue-rotate(-30deg); }
+  25%, 40% { filter: brightness(0.03) contrast(1.5); }
+  45% { filter: brightness(1.05) saturate(1.8) hue-rotate(40deg); }
+  50%, 63% { filter: brightness(0.03) contrast(1.55); }
+  68% { filter: brightness(1.3) saturate(2.1) hue-rotate(120deg); }
+  73%, 82% { filter: brightness(0.03) contrast(1.6); }
+  86% { filter: brightness(1.65) saturate(1.9) hue-rotate(220deg); }
+  91% { filter: brightness(0.05) contrast(1.6); }
+  100% { filter: brightness(3.2) saturate(0.1); }
+}
+
+.evolution-tease-normal img,
+.evolution-tease-normal svg {
+  animation: evolution-tease-normal 1.35s ease-in-out forwards;
+}
+
+.evolution-tease-epic img,
+.evolution-tease-epic svg {
+  animation: evolution-tease-epic 2.15s ease-in-out forwards;
+}
+
+/* Chromatic transformation color wash over silhouette */
+@keyframes transformation-prism-wash {
+  0%, 18% { opacity: 0.12; background: radial-gradient(circle, rgba(56,189,248,0.6), transparent 70%); }
+  22% { opacity: 0.72; background: radial-gradient(circle, rgba(56,189,248,0.85), transparent 72%); }
+  28%, 42% { opacity: 0.14; background: radial-gradient(circle, rgba(168,85,247,0.6), transparent 70%); }
+  47% { opacity: 0.78; background: radial-gradient(circle, rgba(236,72,153,0.9), transparent 72%); }
+  54%, 66% { opacity: 0.16; background: radial-gradient(circle, rgba(251,191,36,0.7), transparent 70%); }
+  71% { opacity: 0.85; background: radial-gradient(circle, rgba(253,224,71,0.95), transparent 72%); }
+  78% { opacity: 0.2; }
+  88% { opacity: 0.92; background: radial-gradient(circle, rgba(255,255,255,0.95), rgba(253,224,71,0.75) 55%, transparent 78%); }
+  100% { opacity: 1; background: radial-gradient(circle, #ffffff, rgba(255,255,255,0.9) 65%, transparent 90%); }
+}
+
+.animate-prism-wash {
+  animation: transformation-prism-wash var(--charge-ms, 1350ms) ease-in-out forwards;
+  mix-blend-mode: screen;
+}
+
+/* Inward-collapsing anticipation energy rings before the explosion */
+@keyframes energy-implode {
+  0% {
+    opacity: 0;
+    transform: scale(1.95);
+  }
+  25% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.32);
+  }
+}
+
+.animate-energy-implode {
+  animation: energy-implode 0.72s cubic-bezier(0.4, 0, 0.9, 0.5) infinite;
+}
+
+/* Escalating heartbeat tremble (gentle start -> frantic climax) */
+@keyframes card-shake-escalate {
+  0%, 10% { transform: translate(0, 0) rotate(0deg) scale(1); }
+  16% { transform: translate(-2px, 1px) rotate(-0.8deg) scale(1.01); }
+  22% { transform: translate(2px, -1px) rotate(0.8deg) scale(1.01); }
+  30% { transform: translate(-3px, -1px) rotate(-1.4deg) scale(1.02); }
+  38% { transform: translate(3px, 2px) rotate(1.5deg) scale(1.03); }
+  46% { transform: translate(-5px, 1px) rotate(-2.2deg) scale(1.04); }
+  54% { transform: translate(5px, -2px) rotate(2.4deg) scale(1.05); }
+  62% { transform: translate(-6px, 2px) rotate(-2.8deg) scale(1.06); }
+  68% { transform: translate(7px, -2px) rotate(3.1deg) scale(1.08); }
+  74% { transform: translate(-8px, -3px) rotate(-3.5deg) scale(1.09); }
+  80% { transform: translate(8px, 3px) rotate(3.6deg) scale(1.11); }
+  85% { transform: translate(-9px, 2px) rotate(-4deg) scale(1.12); }
+  90% { transform: translate(9px, -3px) rotate(4.2deg) scale(1.14); }
+  95% { transform: translate(-6px, 2px) rotate(-2.5deg) scale(1.16); }
+  100% { transform: translate(0, 0) rotate(0deg) scale(1.18); }
+}
+
+.animate-card-shake {
+  animation: card-shake-escalate var(--charge-ms, 1350ms) ease-in forwards;
+}
+
+/* Majestic emergence out of the blinding whiteout */
+@keyframes card-reveal-pop {
+  0% {
+    transform: scale(1.22);
+    filter: brightness(2.8) saturate(0.4);
+  }
+  35% {
+    transform: scale(1.04);
+    filter: brightness(1.35) saturate(1.25);
+  }
+  70% {
+    transform: scale(0.98);
+    filter: brightness(1.05) saturate(1.08);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1) saturate(1);
+  }
+}
+
+.animate-card-reveal-pop {
+  animation: card-reveal-pop 0.78s cubic-bezier(0.22, 1.15, 0.36, 1) forwards;
+}
+
+/* Impactful full-screen whiteout that holds briefly BEFORE clearing */
+@keyframes screen-flash-burst {
+  0% {
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  42% {
+    opacity: 0.96;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.animate-screen-flash {
+  animation: screen-flash-burst 0.98s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Reveal Flash, Light Rays & Sparkle Star Burst */
+@keyframes reveal-flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  16% {
+    opacity: 1;
+    transform: scale(1.45);
+  }
+  45% {
+    opacity: 0.9;
+    transform: scale(1.8);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+.animate-reveal-flash {
+  animation: reveal-flash 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes shockwave-ring {
+  0% {
+    opacity: 1;
+    transform: scale(0.2);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.55);
+  }
+}
+
+.animate-shockwave {
+  animation: shockwave-ring 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes spin-rays {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-rays {
+  animation: spin-rays 11s linear infinite;
+}
+
+@keyframes star-burst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.2) rotate(0deg);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(1.25) rotate(140deg);
+  }
+}
+
+.animate-star-burst {
+  animation: star-burst 0.9s cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 0ms) forwards;
+}
+
+/* Physical Binder Pocket Sheen & Page Turn */
+.binder-leather {
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 0),
+    radial-gradient(rgba(0, 0, 0, 0.25) 1px, transparent 0);
+  background-size: 16px 16px;
+  background-position: 0 0, 8px 8px;
+}
+
+.pocket-sheen {
+  background: linear-gradient(
+    132deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.03) 34%,
+    transparent 44%,
+    rgba(255, 255, 255, 0.07) 85%,
+    rgba(255, 255, 255, 0.16) 100%
+  );
+}
+
+@keyframes page-turn-next {
+  0% {
+    opacity: 0.25;
+    transform: perspective(1200px) rotateY(-18deg) translateX(26px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1200px) rotateY(0deg) translateX(0) scale(1);
+  }
+}
+
+@keyframes page-turn-prev {
+  0% {
+    opacity: 0.25;
+    transform: perspective(1200px) rotateY(18deg) translateX(-26px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1200px) rotateY(0deg) translateX(0) scale(1);
+  }
+}
+
+.animate-page-next {
+  animation: page-turn-next 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-page-prev {
+  animation: page-turn-prev 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes holo-idle {
@@ -99,10 +952,10 @@
 @keyframes float-pack {
   0%,
   100% {
-    transform: translateY(0px) rotate(-0.8deg);
+    transform: translateY(0px) rotate(-1deg);
   }
   50% {
-    transform: translateY(-8px) rotate(0.8deg);
+    transform: translateY(-9px) rotate(1deg);
   }
 }
 
@@ -113,7 +966,7 @@
 @keyframes card-pop {
   0% {
     opacity: 0;
-    transform: scale(0.82) translateY(20px);
+    transform: scale(0.84) translateY(18px);
   }
   100% {
     opacity: 1;
@@ -138,9 +991,9 @@
 }
 
 .animate-scan-beam {
-  animation: scan-beam 1.4s ease-in-out infinite;
+  animation: scan-beam 1.25s ease-in-out infinite;
 }
 
 .pb-safe {
-  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
 }

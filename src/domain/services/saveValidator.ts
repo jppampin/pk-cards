@@ -7,7 +7,12 @@ import {
 } from '../models/card';
 import {
   CURRENT_SCHEMA_VERSION,
+  type CardCondition,
+  type CardDefect,
+  type CardDefectKind,
+  type CardDefectSeverity,
   type CardSource,
+  type DefectImpactArea,
   type GameState,
   type GradingCompany,
   type GradingReport,
@@ -27,6 +32,15 @@ const ALLOWED_SOURCES = new Set<CardSource>(['pack', 'mystery_box', 'starter']);
 const ALLOWED_CATEGORIES = new Set<CardCategory>(['Pokemon', 'Trainer', 'Energy']);
 const ALLOWED_COMPANIES = new Set<GradingCompany>(['PKA', 'PSA', 'BGS']);
 const ALLOWED_RARITIES = new Set<RarityTier>(RARITY_ORDER);
+const ALLOWED_DEFECT_KINDS = new Set<CardDefectKind>([
+  'off_center',
+  'whitened_corners',
+  'edge_wear',
+  'surface_scratch',
+  'print_line',
+]);
+const ALLOWED_SEVERITIES = new Set<CardDefectSeverity>(['minor', 'moderate', 'heavy']);
+const ALLOWED_AREAS = new Set<DefectImpactArea>(['centering', 'corners', 'edges', 'surface']);
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -74,9 +88,12 @@ function expectBoundedNumber(
   return value;
 }
 
+const LOCAL_CARD_IMAGE_RE = /^\/cards\/[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+\.webp$/;
+
 function sanitizeImageUrl(value: unknown): string | undefined {
   if (value === undefined || value === null || value === '') return undefined;
   if (typeof value !== 'string') throw new Error('URL de imagen inválida');
+  if (LOCAL_CARD_IMAGE_RE.test(value)) return value;
   if (value.startsWith('https://assets.tcgdex.net/')) return value;
   return undefined;
 }
@@ -188,6 +205,58 @@ function validateGrade(raw: unknown): GradingReport | null {
   };
 }
 
+function validateCondition(raw: unknown): CardCondition | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (!isPlainObject(raw)) throw new Error('Estado físico de carta inválido');
+
+  const centeringOffsetX = expectBoundedNumber(
+    raw.centeringOffsetX,
+    'condition.centeringOffsetX',
+    -20,
+    20,
+  );
+  const centeringOffsetY = expectBoundedNumber(
+    raw.centeringOffsetY,
+    'condition.centeringOffsetY',
+    -20,
+    20,
+  );
+  if (!Array.isArray(raw.defects) || raw.defects.length > 6) {
+    throw new Error('Lista de fallas de carta inválida');
+  }
+
+  const defects: CardDefect[] = raw.defects.map((item) => {
+    if (!isPlainObject(item) || !isPlainObject(item.position)) {
+      throw new Error('Falla de carta inválida');
+    }
+    const kind = expectString(item.kind, 'defect.kind', 32) as CardDefectKind;
+    if (!ALLOWED_DEFECT_KINDS.has(kind)) throw new Error(`Tipo de falla inválido: ${kind}`);
+
+    const severity = expectString(item.severity, 'defect.severity', 16) as CardDefectSeverity;
+    if (!ALLOWED_SEVERITIES.has(severity)) {
+      throw new Error(`Severidad de falla inválida: ${severity}`);
+    }
+
+    const impactArea = expectString(item.impactArea, 'defect.impactArea', 16) as DefectImpactArea;
+    if (!ALLOWED_AREAS.has(impactArea)) {
+      throw new Error(`Área de impacto inválida: ${impactArea}`);
+    }
+
+    return {
+      kind,
+      severity,
+      label: expectString(item.label, 'defect.label', 80),
+      impactArea,
+      position: {
+        xPct: expectBoundedNumber(item.position.xPct, 'defect.position.xPct', 0, 100),
+        yPct: expectBoundedNumber(item.position.yPct, 'defect.position.yPct', 0, 100),
+      },
+    };
+  });
+
+  return { centeringOffsetX, centeringOffsetY, defects };
+}
+
 function validateOwnedCard(raw: unknown): OwnedCard {
   if (!isPlainObject(raw)) throw new Error('Carta de colección inválida');
 
@@ -205,6 +274,7 @@ function validateOwnedCard(raw: unknown): OwnedCard {
     finish,
     isFavorite: Boolean(raw.isFavorite),
     grade: validateGrade(raw.grade),
+    condition: validateCondition(raw.condition),
     snapshot: validateCardSnapshot(raw.snapshot),
   };
 }

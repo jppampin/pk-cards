@@ -44,7 +44,7 @@ export interface SetSummary {
   readonly totalCards: number;
   readonly logoUrl?: string;
   readonly symbolUrl?: string;
-  readonly source: 'embedded' | 'tcgdex';
+  readonly source: 'embedded' | 'offline' | 'tcgdex';
   readonly packPriceCoins: number;
   readonly accentColor: string;
 }

@@ -78,8 +78,12 @@ function buildTestHarness(initialNowMs = Date.parse('2026-12-19T12:00:00.000Z'))
     nextId: () => `id-${++idSeq}`,
   };
 
+  const priceLookup = {
+    fetchLivePriceUsd: async (cardId: string) => (cardId === 'sr1' ? 120.5 : null),
+  };
+
   return {
-    service: createGameService({ catalog, storage, random, clock, ids }),
+    service: createGameService({ catalog, storage, random, clock, ids, priceLookup }),
     advanceHours: (hours: number) => {
       currentMs += hours * 3600 * 1000;
     },
@@ -174,5 +178,33 @@ describe('gameUseCases', () => {
     const exported = service.exportSave(second.state);
     const imported = await service.importSave(exported);
     expect(imported.profile.coins).toBe(second.state.profile.coins);
+  });
+
+  it('refreshes live prices for non-embedded cards while preserving local prices when offline', async () => {
+    const { service } = buildTestHarness();
+    let state = await service.loadOrInitializeGame();
+    state = (await service.openBoosterPack(state, 'kanto-151')).state;
+
+    const refreshed = await service.refreshCollectionPrices(state);
+    expect(refreshed.checkedCount).toBeGreaterThan(0);
+    const srCards = refreshed.state.collection.filter((c) => c.cardId === 'sr1');
+    for (const card of srCards) {
+      expect(card.snapshot.baseMarketValueUsd).toBe(120.5);
+    }
+  });
+
+  it('resets collection, stats, missions, and coins while preserving trainer name', async () => {
+    const { service } = buildTestHarness();
+    let state = await service.loadOrInitializeGame();
+    state = await service.updateTrainerName(state, 'Sofi');
+    state = (await service.openBoosterPack(state, 'kanto-151')).state;
+    expect(state.collection).toHaveLength(10);
+
+    const reset = await service.resetGame(state);
+    expect(reset.collection).toHaveLength(0);
+    expect(reset.profile.coins).toBe(INITIAL_COINS);
+    expect(reset.profile.stats.packsOpened).toBe(0);
+    expect(reset.profile.trainerName).toBe('Sofi');
+    expect(reset.missions.every((m) => m.progress === 0 && !m.claimed)).toBe(true);
   });
 });

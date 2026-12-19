@@ -22,6 +22,34 @@ export interface GradingReport {
   readonly valueMultiplier: number;
 }
 
+export type CardDefectKind =
+  | 'off_center'
+  | 'whitened_corners'
+  | 'edge_wear'
+  | 'surface_scratch'
+  | 'print_line';
+
+export type CardDefectSeverity = 'minor' | 'moderate' | 'heavy';
+
+export type DefectImpactArea = 'centering' | 'corners' | 'edges' | 'surface';
+
+export interface CardDefect {
+  readonly kind: CardDefectKind;
+  readonly severity: CardDefectSeverity;
+  readonly label: string;
+  readonly impactArea: DefectImpactArea;
+  readonly position: {
+    readonly xPct: number;
+    readonly yPct: number;
+  };
+}
+
+export interface CardCondition {
+  readonly centeringOffsetX: number;
+  readonly centeringOffsetY: number;
+  readonly defects: readonly CardDefect[];
+}
+
 export type CardSource = 'pack' | 'mystery_box' | 'starter';
 
 export interface OwnedCard {
@@ -32,6 +60,7 @@ export interface OwnedCard {
   readonly finish: CardFinish;
   readonly isFavorite: boolean;
   readonly grade: GradingReport | null;
+  readonly condition?: CardCondition;
   readonly snapshot: CardDefinition;
 }
 

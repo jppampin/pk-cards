@@ -71,26 +71,187 @@ export class SoundEffectsEngine {
     osc.stop(start + durationSec);
   }
 
+  playTearTick(enabled: boolean, progressPct: number): void {
+    if (!enabled) return;
+    // Crisp metallic foil crinkle click rising in pitch as you tear across the top
+    const freq = 340 + Math.min(100, Math.max(0, progressPct)) * 5.2;
+    this.playTone(freq, 0.055, 'sawtooth', 0.055, 0);
+    this.playTone(freq * 1.45, 0.04, 'triangle', 0.045, 0.015);
+  }
+
   playRip(enabled: boolean): void {
     if (!enabled) return;
-    this.playTone(220, 0.14, 'sawtooth', 0.08, 0);
-    this.playTone(440, 0.16, 'triangle', 0.1, 0.08);
-    this.playTone(660, 0.2, 'sine', 0.12, 0.16);
+    this.playTone(220, 0.14, 'sawtooth', 0.09, 0);
+    this.playTone(440, 0.18, 'triangle', 0.11, 0.07);
+    this.playTone(720, 0.24, 'sine', 0.12, 0.15);
+    this.playTone(1046.5, 0.28, 'sine', 0.11, 0.22);
+  }
+
+  playMysteryBoxUnlock(enabled: boolean): void {
+    if (!enabled) return;
+    // Heavy metallic latch clunk + rising magical chest opening fanfare
+    this.playTone(110, 0.18, 'square', 0.09, 0);
+    this.playTone(220, 0.15, 'triangle', 0.1, 0.1);
+    const notes = [392.0, 493.88, 587.33, 783.99, 987.77, 1174.66, 1567.98];
+    notes.forEach((f, i) => {
+      this.playTone(f, 0.45, 'triangle', 0.125, 0.22 + i * 0.075);
+    });
   }
 
   playCardFlip(enabled: boolean, rarity: RarityTier): void {
+    this.playCardRevealBurst(enabled, rarity);
+  }
+
+  playAbsolEclipseCharge(enabled: boolean): void {
     if (!enabled) return;
-    if (rarity === 'secret_rare' || rarity === 'ultra_rare') {
-      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
-      notes.forEach((n, i) => this.playTone(n, 0.35, 'triangle', 0.14, i * 0.07));
+    // Extended ~3.4s anime Eclipse cutscene orchestral-synth buildup
+    const harp = [
+      { t: 0.08, f: 293.66, g: 0.08 }, // D4
+      { t: 0.36, f: 311.13, g: 0.085 }, // Eb4
+      { t: 0.66, f: 440.0, g: 0.095 }, // A4
+      { t: 0.96, f: 587.33, g: 0.1 }, // D5
+      { t: 1.28, f: 622.25, g: 0.11 }, // Eb5
+      { t: 1.62, f: 880.0, g: 0.12 }, // A5
+      { t: 1.98, f: 587.33, g: 0.11 }, // D5
+      { t: 2.28, f: 880.0, g: 0.125 }, // A5
+      { t: 2.58, f: 1174.66, g: 0.135 }, // D6
+      { t: 2.86, f: 1244.51, g: 0.14 }, // Eb6
+      { t: 3.12, f: 1760.0, g: 0.15 }, // A6
+    ];
+    harp.forEach(({ t, f, g }) => this.playTone(f, 0.38, 'sine', g, t));
+    // Deep accelerating eclipse heartbeat pulses
+    [0.15, 0.85, 1.5, 2.05, 2.5, 2.88, 3.18].forEach((t, i) => {
+      this.playTone(68 + i * 7, 0.28, 'triangle', 0.11 + i * 0.01, t);
+    });
+  }
+
+  playAbsolEclipseBurst(enabled: boolean): void {
+    if (!enabled) return;
+    // Sequential TRIPLE Night Slash blade sweeps (0ms, 180ms, 340ms)
+    this.playTone(1420, 0.14, 'sawtooth', 0.1, 0);
+    this.playTone(620, 0.16, 'sawtooth', 0.08, 0.04);
+    this.playTone(1680, 0.14, 'sawtooth', 0.11, 0.18);
+    this.playTone(760, 0.18, 'sawtooth', 0.09, 0.22);
+    this.playTone(1960, 0.18, 'sawtooth', 0.12, 0.34);
+    // Supernova sub-bass boom
+    this.playTone(62, 0.55, 'sine', 0.18, 0.34);
+    // Grand heroic silver-crimson crystalline fanfare
+    const fanfare = [587.33, 739.99, 880.0, 1174.66, 1479.98, 1760.0, 2349.32];
+    fanfare.forEach((f, i) => {
+      this.playTone(f, 0.72, 'triangle', 0.135, 0.42 + i * 0.08);
+    });
+  }
+
+  playElementalCue(enabled: boolean, element: string): void {
+    if (!enabled) return;
+    if (element === 'lightning') {
+      [980, 1420, 740, 1680, 1120].forEach((f, i) =>
+        this.playTone(f, 0.06, 'sawtooth', 0.06, i * 0.09),
+      );
+      return;
+    }
+    if (element === 'water') {
+      [340, 480, 620, 820].forEach((f, i) =>
+        this.playTone(f, 0.16, 'sine', 0.075, i * 0.12),
+      );
+      return;
+    }
+    if (element === 'fire') {
+      [140, 190, 260, 340].forEach((f, i) =>
+        this.playTone(f, 0.2, 'sawtooth', 0.065, i * 0.11),
+      );
+      return;
+    }
+    if (element === 'psychic') {
+      [520, 660, 790, 1040].forEach((f, i) =>
+        this.playTone(f, 0.24, 'sine', 0.07, i * 0.12),
+      );
+      return;
+    }
+    this.playTone(392, 0.16, 'triangle', 0.06, 0.05);
+    this.playTone(523.25, 0.18, 'triangle', 0.065, 0.18);
+  }
+
+  playChargeShake(enabled: boolean, rarity: RarityTier): void {
+    if (!enabled) return;
+    const isEpic =
+      rarity === 'secret_rare' ||
+      rarity === 'ultra_rare' ||
+      rarity === 'holo_rare' ||
+      rarity === 'rare';
+    if (isEpic) {
+      // Pokémon evolution-style accelerating heartbeat + chromatic glimpse pings (~2.1s)
+      const beats = [
+        { t: 0.12, f: 165, g: 0.07 },
+        { t: 0.42, f: 330, g: 0.085 },
+        { t: 0.72, f: 196, g: 0.08 },
+        { t: 0.96, f: 415, g: 0.095 },
+        { t: 1.24, f: 247, g: 0.09 },
+        { t: 1.44, f: 523, g: 0.11 },
+        { t: 1.66, f: 311, g: 0.1 },
+        { t: 1.82, f: 659, g: 0.12 },
+        { t: 1.98, f: 784, g: 0.13 },
+      ];
+      beats.forEach(({ t, f, g }) => {
+        this.playTone(f, 0.16, 'triangle', g, t);
+      });
+      return;
+    }
+
+    // Regular card suspense charge (~1.3s) with 2 glimpse pings
+    const normalBeats = [
+      { t: 0.1, f: 185, g: 0.065 },
+      { t: 0.38, f: 330, g: 0.08 },
+      { t: 0.72, f: 233, g: 0.075 },
+      { t: 0.92, f: 440, g: 0.095 },
+      { t: 1.15, f: 554, g: 0.1 },
+    ];
+    normalBeats.forEach(({ t, f, g }) => {
+      this.playTone(f, 0.14, 'triangle', g, t);
+    });
+  }
+
+  playCardRevealBurst(enabled: boolean, rarity: RarityTier): void {
+    if (!enabled) return;
+    // Deep impact sub-boom + dazzling crystal burst
+    this.playTone(92, 0.28, 'sine', 0.16, 0);
+    this.playTone(180, 0.18, 'sawtooth', 0.09, 0);
+    this.playTone(1046.5, 0.26, 'sine', 0.13, 0.03);
+    if (rarity === 'secret_rare') {
+      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98, 2093];
+      notes.forEach((n, i) => this.playTone(n, 0.52, 'triangle', 0.14, 0.08 + i * 0.07));
+      return;
+    }
+    if (rarity === 'ultra_rare') {
+      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
+      notes.forEach((n, i) => this.playTone(n, 0.45, 'triangle', 0.13, 0.08 + i * 0.07));
       return;
     }
     if (rarity === 'holo_rare') {
-      const notes = [440, 554.37, 659.25, 880];
-      notes.forEach((n, i) => this.playTone(n, 0.25, 'sine', 0.12, i * 0.06));
+      const notes = [440, 554.37, 659.25, 880, 1108.73];
+      notes.forEach((n, i) => this.playTone(n, 0.36, 'sine', 0.12, 0.08 + i * 0.065));
       return;
     }
-    this.playTone(360, 0.09, 'sine', 0.06, 0);
+    if (rarity === 'rare') {
+      this.playTone(440, 0.22, 'sine', 0.11, 0.07);
+      this.playTone(659.25, 0.28, 'sine', 0.11, 0.15);
+      this.playTone(880, 0.32, 'sine', 0.1, 0.23);
+      return;
+    }
+    this.playTone(523.25, 0.2, 'sine', 0.09, 0.06);
+    this.playTone(659.25, 0.22, 'sine', 0.08, 0.13);
+  }
+
+  playPageTurn(enabled: boolean): void {
+    if (!enabled) return;
+    this.playTone(190, 0.07, 'sine', 0.05, 0);
+    this.playTone(310, 0.09, 'triangle', 0.045, 0.045);
+  }
+
+  playSlabStamp(enabled: boolean, grade: number): void {
+    if (!enabled) return;
+    this.playTone(150, 0.12, 'square', 0.07, 0);
+    this.playGradeComplete(enabled, grade);
   }
 
   playGradeComplete(enabled: boolean, grade: number): void {

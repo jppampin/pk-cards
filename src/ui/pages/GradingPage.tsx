@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Award, Coins, ShieldCheck, Sparkles } from 'lucide-react';
+import { Award, Coins, ShieldCheck, Sparkles, ZoomIn } from 'lucide-react';
 import type {
   GradingCompany,
   GradingServiceTier,
@@ -7,14 +7,23 @@ import type {
 } from '@domain/models/collection';
 import { GRADING_SERVICE_COSTS } from '@domain/models/shop';
 import { computeOwnedCardValueUsd } from '@domain/services/valuationEngine';
-import { useGame } from '../context/GameContext';
+import { CardZoomModal } from '../components/CardZoomModal';
 import { PokemonCardView } from '../components/PokemonCardView';
+import { RevealEffects } from '../components/RevealEffects';
+import { useGame } from '../context/GameContext';
 
 const COMPANIES: readonly { id: GradingCompany; name: string; tagline: string }[] = [
   { id: 'PKA', name: 'PKA', tagline: 'PokéGrade Authority (Etiqueta Cósmica)' },
   { id: 'PSA', name: 'PSA', tagline: 'Clásica Roja Coleccionista' },
   { id: 'BGS', name: 'BGS', tagline: 'Dorada & Black Label 10 Pristine' },
 ];
+
+const SCAN_STAGES = [
+  { key: 'Centrado', text: 'Midiendo centrado con láser...' },
+  { key: 'Esquinas', text: 'Revisando las 4 esquinas...' },
+  { key: 'Bordes', text: 'Analizando bordes y corte...' },
+  { key: 'Superficie', text: 'Sellando Slab acrílico...' },
+] as const;
 
 export function GradingPage() {
   const {
@@ -31,8 +40,9 @@ export function GradingPage() {
   const [company, setCompany] = useState<GradingCompany>('PSA');
   const [tier, setTier] = useState<GradingServiceTier>('standard');
   const [scanning, setScanning] = useState(false);
-  const [scanStep, setScanStep] = useState('');
+  const [scanStageIdx, setScanStageIdx] = useState(0);
   const [gradedResult, setGradedResult] = useState<OwnedCard | null>(null);
+  const [inspectingCard, setInspectingCard] = useState<OwnedCard | null>(null);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -80,16 +90,9 @@ export function GradingPage() {
     setGradedResult(null);
     setScanning(true);
 
-    const steps = [
-      'Midiendo centrado con láser...',
-      'Revisando esquinas y bordes...',
-      'Analizando brillo y superficie...',
-      'Encapsulando en Slab acrílico...',
-    ];
-
-    for (const label of steps) {
+    for (let i = 0; i < SCAN_STAGES.length; i += 1) {
       if (!mountedRef.current) return;
-      setScanStep(label);
+      setScanStageIdx(i);
       await new Promise((r) => window.setTimeout(r, 420));
     }
 
@@ -97,7 +100,6 @@ export function GradingPage() {
     const result = await gradeCard(targetInstanceId, company, tier);
     if (!mountedRef.current) return;
     setScanning(false);
-    setScanStep('');
     if (result) {
       setGradedResult(result);
     }
@@ -105,34 +107,48 @@ export function GradingPage() {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-3xl border border-cyan-400/25 bg-gradient-to-br from-slate-900 via-cyan-950/50 to-indigo-950 p-5 sm:p-6">
-        <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-cyan-300">
+      <section className="rounded-[28px] border-2 border-cyan-400/30 bg-gradient-to-br from-slate-900 via-cyan-950/60 to-indigo-950 p-5 shadow-xl sm:p-6">
+        <div className="inline-flex items-center gap-1.5 rounded-full bg-cyan-400/20 px-3 py-1 text-xs font-black uppercase tracking-wider text-cyan-200 ring-1 ring-cyan-400/40">
           <ShieldCheck className="h-4 w-4" />
-          Laboratorio Oficial de Gradeo
+          PokéLab — Máquina de Gradeo
         </div>
-        <h1 className="mt-1 text-2xl font-black text-white">
+        <h1 className="font-game mt-2 text-2xl font-bold text-white">
           Encapsulá tus cartas en Slabs (Nota 1 a 10)
         </h1>
         <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-300">
-          Evaluamos Centrado, Esquinas, Bordes y Superficie. Una nota <strong>Gem Mint 10</strong>{' '}
-          multiplica el valor por <strong>×4.5</strong>, y un rarísimo{' '}
+          Nuestro escáner evalúa Centrado, Esquinas, Bordes y Superficie. Una nota{' '}
+          <strong>Gem Mint 10</strong> multiplica el valor por <strong>×4.5</strong>, y un{' '}
           <strong>Pristine 10 Black Label</strong> lo multiplica por <strong>×8</strong>.
         </p>
       </section>
 
       {gradedResult ? (
-        <section className="animate-card-pop flex flex-col items-center gap-5 rounded-3xl border border-amber-400/40 bg-gradient-to-b from-slate-900 to-indigo-950/90 p-6 text-center shadow-2xl">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-4 py-1 text-xs font-black text-amber-300">
+        <section className="animate-card-pop relative flex flex-col items-center gap-5 overflow-hidden rounded-[28px] border-2 border-amber-400/50 bg-gradient-to-b from-slate-900 to-indigo-950 p-6 text-center shadow-2xl">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/25 px-4 py-1 text-xs font-black text-amber-300 ring-1 ring-amber-400/50">
             <Sparkles className="h-4 w-4" />
-            ¡Evaluación Completada! {gradedResult.grade?.label}
+            ¡Slab Certificado! {gradedResult.grade?.label}
           </div>
 
-          <div className="w-64">
-            <PokemonCardView card={gradedResult} size="lg" />
+          <div className="relative flex items-center justify-center py-2">
+            <RevealEffects
+              key={`slab-back-${gradedResult.instanceId}`}
+              rarity={gradedResult.snapshot.rarityTier}
+              isSlab
+              layer="back"
+            />
+            <div className="animate-card-reveal-pop relative z-10 w-64">
+              <PokemonCardView card={gradedResult} size="lg" />
+            </div>
+            <RevealEffects
+              key={`slab-front-${gradedResult.instanceId}`}
+              rarity={gradedResult.snapshot.rarityTier}
+              isSlab
+              layer="front"
+            />
           </div>
 
           {gradedResult.grade ? (
-            <div className="grid w-full max-w-md grid-cols-4 gap-2">
+            <div className="relative z-10 grid w-full max-w-md grid-cols-4 gap-2">
               {(
                 [
                   ['Centrado', gradedResult.grade.subgrades.centering],
@@ -141,26 +157,28 @@ export function GradingPage() {
                   ['Superficie', gradedResult.grade.subgrades.surface],
                 ] as const
               ).map(([lbl, val]) => (
-                <div key={lbl} className="rounded-xl bg-white/5 p-2.5">
-                  <p className="text-[10px] text-slate-400">{lbl}</p>
-                  <p className="text-base font-black text-cyan-300">{val.toFixed(1)}</p>
+                <div key={lbl} className="rounded-2xl bg-white/10 p-2.5 ring-1 ring-white/10">
+                  <p className="text-[10px] font-bold text-slate-300">{lbl}</p>
+                  <p className="font-game text-lg font-bold text-cyan-300">
+                    {val.toFixed(1)}
+                  </p>
                 </div>
               ))}
             </div>
           ) : null}
 
-          <div className="flex flex-wrap justify-center gap-3">
+          <div className="relative z-10 flex flex-wrap justify-center gap-3">
             <button
               type="button"
               onClick={() => setGradedResult(null)}
-              className="rounded-xl bg-cyan-400 px-5 py-2.5 text-xs font-black text-slate-950"
+              className="game-btn rounded-2xl border-cyan-700 bg-gradient-to-b from-cyan-300 to-cyan-500 px-5 py-2.5 text-xs font-black text-slate-950"
             >
               Gradear otra carta
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('binder')}
-              className="rounded-xl bg-white/10 px-5 py-2.5 text-xs font-bold text-white hover:bg-white/20"
+              className="game-btn rounded-2xl border-indigo-800 bg-indigo-600 px-5 py-2.5 text-xs font-black text-white"
             >
               Ver en mi Álbum
             </button>
@@ -169,9 +187,9 @@ export function GradingPage() {
       ) : null}
 
       {ungradedCards.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-white/15 bg-slate-900/50 p-10 text-center">
-          <Award className="mx-auto h-12 w-12 text-slate-600" />
-          <h2 className="mt-3 text-base font-black text-white">
+        <div className="rounded-3xl border-2 border-dashed border-white/15 bg-slate-900/55 p-10 text-center">
+          <Award className="mx-auto h-12 w-12 text-slate-500" />
+          <h2 className="font-game mt-3 text-lg font-bold text-white">
             No tenés cartas sin gradear por ahora
           </h2>
           <p className="mt-1 text-xs text-slate-400">
@@ -180,35 +198,69 @@ export function GradingPage() {
           <button
             type="button"
             onClick={() => setActiveTab('shop')}
-            className="mt-4 rounded-xl bg-amber-400 px-5 py-2.5 text-xs font-black text-slate-950"
+            className="game-btn mt-4 rounded-2xl border-amber-600 bg-amber-400 px-5 py-2.5 text-xs font-black text-slate-950"
           >
             Ir a la Tienda
           </button>
         </div>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
-          {/* Selected Card Workbench */}
-          <div className="space-y-4 rounded-3xl border border-white/10 bg-slate-900 p-5">
-            <h2 className="text-sm font-black uppercase tracking-wider text-slate-300">
-              1. Carta seleccionada
+        <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
+          {/* PokéLab Scanner Chamber */}
+          <div className="space-y-4 rounded-[26px] border-2 border-cyan-400/25 bg-slate-900/90 p-5 shadow-xl">
+            <h2 className="font-game text-base font-bold text-cyan-200">
+              1. Cabina de Escaneo
             </h2>
 
             {selectedCard ? (
-              <div className="relative mx-auto w-56">
-                <PokemonCardView card={selectedCard} size="md" />
-                {scanning ? (
-                  <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl bg-cyan-950/50 backdrop-blur-[1px]">
-                    <div className="animate-scan-beam h-1.5 w-full bg-cyan-300 shadow-[0_0_20px_#22d3ee]" />
-                    <div className="absolute inset-x-2 bottom-3 rounded-lg bg-slate-950/90 px-2.5 py-1.5 text-center text-[11px] font-bold text-cyan-200">
-                      {scanStep}
+              <div className="flex flex-col items-center gap-2.5">
+                <div className="relative mx-auto w-56">
+                  <PokemonCardView
+                    card={selectedCard}
+                    size="md"
+                    onClick={() => !scanning && setInspectingCard(selectedCard)}
+                  />
+                  {scanning ? (
+                    <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl border-2 border-cyan-300 bg-cyan-950/60 backdrop-blur-[1px]">
+                      <div className="animate-scan-beam h-1.5 w-full bg-cyan-300 shadow-[0_0_24px_#22d3ee]" />
+                      <div className="absolute inset-x-2 bottom-2.5 space-y-1.5 rounded-xl bg-slate-950/90 p-2.5 text-center">
+                        <p className="text-[11px] font-black text-cyan-200">
+                          {SCAN_STAGES[scanStageIdx]?.text}
+                        </p>
+                        <div className="grid grid-cols-4 gap-1">
+                          {SCAN_STAGES.map((stage, idx) => (
+                            <div key={stage.key} className="space-y-0.5">
+                              <div className="h-1.5 overflow-hidden rounded-full bg-slate-800">
+                                <div
+                                  className={`h-full rounded-full transition-all duration-300 ${
+                                    idx <= scanStageIdx ? 'w-full bg-cyan-400' : 'w-0'
+                                  }`}
+                                />
+                              </div>
+                              <span className="block text-[8px] font-bold text-slate-400">
+                                {stage.key}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                ) : null}
+                  ) : null}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={scanning}
+                  onClick={() => setInspectingCard(selectedCard)}
+                  className="game-btn inline-flex items-center gap-1.5 rounded-xl border-slate-950 bg-slate-800 px-3.5 py-2 text-xs font-black text-cyan-200 disabled:opacity-40"
+                >
+                  <ZoomIn className="h-4 w-4" />
+                  Inspeccionar con Lupa antes de gradear
+                </button>
               </div>
             ) : null}
 
             <div className="space-y-2">
-              <p className="text-xs font-bold text-slate-300">2. Casa evaluadora (Slab)</p>
+              <p className="text-xs font-extrabold text-slate-300">2. Casa evaluadora (Slab)</p>
               <div className="grid grid-cols-3 gap-2">
                 {COMPANIES.map((c) => (
                   <button
@@ -216,9 +268,9 @@ export function GradingPage() {
                     type="button"
                     disabled={scanning}
                     onClick={() => setCompany(c.id)}
-                    className={`rounded-xl border px-2 py-2.5 text-xs font-black transition ${
+                    className={`rounded-2xl border-2 px-2 py-2.5 text-xs font-black transition ${
                       company === c.id
-                        ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200'
+                        ? 'border-cyan-400 bg-cyan-500/25 text-cyan-200 shadow'
                         : 'border-white/10 bg-slate-950 text-slate-400 hover:text-white'
                     }`}
                   >
@@ -232,20 +284,20 @@ export function GradingPage() {
             </div>
 
             <div className="space-y-2">
-              <p className="text-xs font-bold text-slate-300">3. Nivel de servicio</p>
+              <p className="text-xs font-extrabold text-slate-300">3. Nivel de servicio</p>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   disabled={scanning}
                   onClick={() => setTier('standard')}
-                  className={`rounded-xl border p-2.5 text-left transition ${
+                  className={`rounded-2xl border-2 p-2.5 text-left transition ${
                     tier === 'standard'
                       ? 'border-amber-400 bg-amber-400/15 text-white'
                       : 'border-white/10 bg-slate-950 text-slate-400'
                   }`}
                 >
                   <p className="text-xs font-black">Estándar</p>
-                  <p className="text-[10px] text-amber-300">
+                  <p className="text-[10px] font-bold text-amber-300">
                     {freePlayMode ? 'GRATIS' : `${GRADING_SERVICE_COSTS.standard} monedas`}
                   </p>
                 </button>
@@ -253,14 +305,14 @@ export function GradingPage() {
                   type="button"
                   disabled={scanning}
                   onClick={() => setTier('prestige')}
-                  className={`rounded-xl border p-2.5 text-left transition ${
+                  className={`rounded-2xl border-2 p-2.5 text-left transition ${
                     tier === 'prestige'
                       ? 'border-amber-400 bg-amber-400/15 text-white'
                       : 'border-white/10 bg-slate-950 text-slate-400'
                   }`}
                 >
                   <p className="text-xs font-black">Prestigio +Cuidado</p>
-                  <p className="text-[10px] text-amber-300">
+                  <p className="text-[10px] font-bold text-amber-300">
                     {freePlayMode ? 'GRATIS' : `${GRADING_SERVICE_COSTS.prestige} monedas`}
                   </p>
                 </button>
@@ -271,11 +323,11 @@ export function GradingPage() {
               type="button"
               disabled={!selectedCard || scanning || busy}
               onClick={() => void handleStartGrading()}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-cyan-400 to-indigo-500 px-5 py-3.5 text-sm font-black text-slate-950 shadow-lg transition active:scale-95 disabled:opacity-50"
+              className="game-btn font-game flex w-full items-center justify-center gap-2 rounded-2xl border-indigo-700 bg-gradient-to-b from-cyan-300 to-indigo-500 px-5 py-3.5 text-base font-bold text-slate-950 shadow-xl disabled:opacity-50"
             >
               <Award className="h-5 w-5" />
               {scanning ? (
-                'Analizando carta...'
+                'Escaneando...'
               ) : freePlayMode ? (
                 'Gradear Carta (Gratis)'
               ) : (
@@ -289,13 +341,19 @@ export function GradingPage() {
           {/* Ungraded Card Picker */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-black text-white">
-                Elegí una carta de tu álbum ({ungradedCards.length} disponibles)
+              <h2 className="font-game text-base font-bold text-white">
+                Elegí una carta ({ungradedCards.length} disponibles)
               </h2>
-              <span className="text-[11px] text-slate-400">Ordenadas por valor</span>
+              <span className="text-[11px] font-bold text-slate-400">
+                Ordenadas por mayor valor
+              </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+            <div
+              className={`grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 ${
+                scanning ? 'pointer-events-none opacity-55' : ''
+              }`}
+            >
               {ungradedCards.slice(0, 40).map((card) => {
                 const isSelected = selectedCard?.instanceId === card.instanceId;
                 return (
@@ -304,13 +362,14 @@ export function GradingPage() {
                     className={`rounded-2xl p-1.5 transition ${
                       isSelected
                         ? 'bg-cyan-500/25 ring-2 ring-cyan-400'
-                        : 'bg-slate-900/60 hover:bg-slate-900'
+                        : 'bg-slate-900/65 hover:bg-slate-900'
                     }`}
                   >
                     <PokemonCardView
                       card={card}
                       interactive={false}
                       onClick={() => {
+                        if (scanning) return;
                         setSelectedId(card.instanceId);
                         setGradedResult(null);
                       }}
@@ -322,6 +381,10 @@ export function GradingPage() {
           </div>
         </div>
       )}
+
+      {inspectingCard ? (
+        <CardZoomModal card={inspectingCard} onClose={() => setInspectingCard(null)} />
+      ) : null}
     </div>
   );
 }

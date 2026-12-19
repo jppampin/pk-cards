@@ -1,0 +1,39 @@
+# PokéVault (`pk-cards`)
+
+> Offline-first installable PWA (React 19, TypeScript, Vite 6, Tailwind CSS 4) simulating Pokémon TCG pack & 3D Mystery Box openings, 60fps Canvas VFX & Absol Eclipse cinematic, physical card defects, 3× zoom inspection, slab grading, and a ringed collector binder. 34 prod modules + 7 Vitest suites (24 tests), 2,015 local offline cards + 36 embedded starter cards.
+
+## Canonical Entry Points
+
+- [README](README.md): Project overview, features, and developer quick start.
+- [Docs Index](docs/index.md): Living Diátaxis navigation portal and verified repo metrics.
+- [Project Context Reference](docs/reference/project-context.md): Deterministic commands, Clean Architecture boundaries, and invariants.
+- [Contributing Guide](CONTRIBUTING.md): Development workflow, testing rules, and anti-drift policy.
+- [Changelog](CHANGELOG.md): Release and unreleased change history.
+
+## Reference (Exact Technical Specs)
+
+- [Codebase Map](docs/reference/codebase-map.md): Complete inventory of all 38 `src/` modules, LOC, and test suites.
+- [Persistence & Config](docs/reference/persistence-and-config.md): IndexedDB/localStorage keys, `schemaVersion: 1`, PWA Workbox cache, and catalog format.
+- [Build & Scripts](docs/reference/build-and-scripts.md): Toolchain versions, npm scripts, `sync-offline-catalog.mjs`, and `check-docs.sh`.
+
+## Explanation (Living Architecture)
+
+- [Product Overview](docs/explanation/product-overview.md): Product vision, target UX, and feature scope.
+- [Architecture](docs/explanation/architecture.md): Clean Architecture layers, ports/adapters, and C4 Mermaid diagrams.
+- [Gameplay Mechanics](docs/explanation/gameplay-mechanics.md): Pack odds, Mystery Boxes, physical condition defects, grading math, and suspense reveal choreography.
+
+## Tutorials & How-To Guides
+
+- [Local Setup Tutorial](docs/tutorials/local-setup.md): Step-by-step setup from clone to build and tests.
+- [Run Tests & Checks](docs/how-to/run-tests.md): Targeted TDD runs, full suite, typecheck, and docs validation.
+- [Install on Android & PC](docs/how-to/install-android-and-pc.md): Local Wi-Fi testing and offline PWA installation.
+- [Maintain Docs & ADRs](docs/how-to/maintain-docs-and-adrs.md): Anti-drift impact matrix, ADR immutability, and Mermaid budget.
+- [Troubleshooting](docs/how-to/troubleshooting.md): Real diagnosed issues and verified fixes.
+
+## Architecture Decision Records (ADRs)
+
+- [ADR Index](docs/adr/README.md): Chronological index and lightweight MADR template.
+- [ADR-0001](docs/adr/ADR-0001-pwa-react-vite-offline-first.md): Installable PWA with React + TypeScript + Vite.
+- [ADR-0002](docs/adr/ADR-0002-clean-architecture-boundaries.md): Clean Architecture and Dependency Rule enforcement.
+- [ADR-0003](docs/adr/ADR-0003-offline-catalog-and-optional-tcgdex-pricing.md): Local offline catalog + optional TCGdex live pricing.
+- [ADR-0004](docs/adr/ADR-0004-physical-condition-defects-and-grading.md): Physical card defects, zoom loupe, and defect-aware grading.
