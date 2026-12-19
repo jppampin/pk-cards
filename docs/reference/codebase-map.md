@@ -1,6 +1,6 @@
 # Mapa del Código Fuente (`src/`)
 
-Inventario exacto de los **52 archivos** de `src/` (**43 archivos de producción** y **9 suites de pruebas**).
+Inventario exacto de los **56 archivos** de `src/` (**46 archivos de producción** y **10 suites de pruebas**).
 
 ---
 
@@ -12,9 +12,9 @@ Inventario exacto de los **52 archivos** de `src/` (**43 archivos de producción
 | `src/application/` | 2 | 1 | 3 |
 | `src/infrastructure/` | 4 | 1 | 5 |
 | `src/app/` | 1 | 0 | 1 |
-| `src/ui/` | 25 | 2 | 27 |
+| `src/ui/` | 28 | 3 | 31 |
 | Raíz `src/` (`main.tsx`, `vite-env.d.ts`) | 2 | 0 | 2 |
-| **Total** | **43** | **9** | **52** |
+| **Total** | **46** | **10** | **56** |
 
 ---
 
@@ -84,12 +84,13 @@ Componentes React (*Humble Objects*) y hoja de estilos de juego/animaciones.
 | `src/ui/pages/ShopPage.tsx` | 233 | Estantería de sobres 3D con acceso al Catálogo y vitrina de los 4 cofres Mystery Box |
 | `src/ui/pages/CatalogPage.tsx` | 488 | Catálogo completo de cartas disponibles por colección con progreso, filtros, búsqueda y vista previa con pinch-to-zoom |
 | `src/ui/pages/BinderPage.tsx` | 775 | Álbum físico con tapa personalizable, anillos metálicos, hojas `3×3`, espacios vacíos, vitrina de *Slabs*, búsqueda y botón actualizar precios |
-| `src/ui/pages/GradingPage.tsx` | 390 | Cabina animada PokéLab con barras de escaneo, inspección con lupa y entrega de *Slab* |
+| `src/ui/pages/GradingPage.tsx` | 418 | Cabina animada PokéLab con estimador de valor, barras de escaneo, lupa y compartir Slab |
 | `src/ui/pages/ProfilePage.tsx` | 276 | Carnet de entrenadora, misiones con progreso, exportar/importar JSON e instrucciones PWA |
 | `src/ui/components/AbsolRevealCinematic.tsx` | 258 | Cinemática exclusiva de Eclipse Lunar, ojos carmesí, plumas plateadas y doble Tajo Umbrío para variantes de Absol |
 | `src/ui/components/BoosterPackArt.tsx` | 246 | Arte 3D de sobres metalizados con tira rasgable progresiva y cofres Mystery Box |
 | `src/ui/components/CardBackSvg.tsx` | 157 | Dorso Pokémon ilustrado en SVG con brillo de anticipación por rareza |
-| `src/ui/components/CardDetailModal.tsx` | 358 | Detalle completo de carta, volteo frente/dorso, resumen de estado físico y acciones |
+| `src/ui/components/CardDetailModal.tsx` | 590 | Detalle completo de carta con pinch-to-zoom, volteo, compartir tarjeta, resumen físico y replay de Absol |
+| `src/ui/components/CardShareModal.tsx` | 341 | Modal rápido para compartir carta con vista previa PNG, mensaje editable, Web Share API, WhatsApp y descarga |
 | `src/ui/components/CardZoomModal.tsx` | 273 | Lupa interactiva `1×–3×` con arrastre, guía de centrado y marcadores de fallas |
 | `src/ui/components/CinematicCanvasVfx.tsx` | 482 | Motor 3D en HTML5 Canvas a 60fps con mezcla aditiva de luz, rayos fractales, partículas 3D, corona lunar de plasma y triple Tajo Umbrío |
 | `src/ui/components/ElementalRevealFx.tsx` | 396 | Animaciones SVG elementales por tipo de Pokémon (fuego, agua, rayos, planta, psíquico, dragón, lucha, oscuro, metal y cósmico) |
@@ -100,11 +101,13 @@ Componentes React (*Humble Objects*) y hoja de estilos de juego/animaciones.
 | `src/ui/animation/canvasSprites.ts` | 158 | Caché acotada de sprites offscreen (halo horneado) para dibujar partículas Canvas vía `drawImage` sin `shadowBlur` |
 | `src/ui/animation/choreography.ts` | 112 | Curvas de anticipación con aceleración final (`easeInAnticipate`, `easeProgressiveRip`), `clampDeltaSec` (`<= 0.05s`) y cronogramas únicos por rareza |
 | `src/ui/animation/imagePreloader.ts` | 45 | Resolución `BASE_URL` y precarga + decodificación asíncrona (`img.decode()`) de cartas `.webp` antes de la revelación |
+| `src/ui/share/cardShareFormatter.ts` | 125 | Formateo puro de mensajes por tono (`hype`/`value`/`short`), slug seguro `.png`, URL `wa.me` y detección de Web Share API |
+| `src/ui/share/cardShareImage.ts` | 434 | Generador Canvas 2D (`900×1260`) de postal coleccionable PNG con arte real, Slab y valor USD |
 | `src/ui/styles/index.css` | 1070 | Tailwind CSS v4, botones `.game-btn`, shaders holo 3D, volteo `rotateY`, animaciones GPU-compositadas de apertura y hojas del álbum |
 
 ---
 
-## 6. Suite de Pruebas (`Vitest` — 9 archivos, 39 tests)
+## 6. Suite de Pruebas (`Vitest` — 10 archivos, 44 tests)
 
 | Archivo de prueba | LOC | Qué valida |
 |---|---:|---|
@@ -117,3 +120,4 @@ Componentes React (*Humble Objects*) y hoja de estilos de juego/animaciones.
 | `src/infrastructure/catalog/__tests__/tcgdexCatalogAdapter.test.ts` | 28 | Normalización de rarezas ES/EN y sanitización anti-traversal de rutas `/cards/*.webp` (2 tests) |
 | `src/ui/animation/__tests__/choreography.test.ts` | 73 | Clamping de delta-time (`<= 0.05s`), curvas de aceleración progresiva y coherencia de cronogramas por rareza (6 tests) |
 | `src/ui/hooks/__tests__/pinchZoomMath.test.ts` | 77 | Clamping de zoom/pan, ratio 2 dedos con anclaje de punto medio, desplazamiento y rueda (5 tests) |
+| `src/ui/share/__tests__/cardShareFormatter.test.ts` | 115 | Mensajes por tono, Slabs Pristine 10, sanitización `.png`, encoding `wa.me` y capacidades de navegador (5 tests) |

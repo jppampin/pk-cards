@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Award, Coins, ShieldCheck, Sparkles, ZoomIn } from 'lucide-react';
+import { Award, Coins, Share2, ShieldCheck, Sparkles, ZoomIn } from 'lucide-react';
 import type {
   GradingCompany,
   GradingServiceTier,
@@ -7,6 +7,7 @@ import type {
 } from '@domain/models/collection';
 import { GRADING_SERVICE_COSTS } from '@domain/models/shop';
 import { computeOwnedCardValueUsd } from '@domain/services/valuationEngine';
+import { CardShareModal } from '../components/CardShareModal';
 import { CardZoomModal } from '../components/CardZoomModal';
 import { GradingValueEstimator } from '../components/GradingValueEstimator';
 import { PokemonCardView } from '../components/PokemonCardView';
@@ -44,6 +45,7 @@ export function GradingPage() {
   const [scanStageIdx, setScanStageIdx] = useState(0);
   const [gradedResult, setGradedResult] = useState<OwnedCard | null>(null);
   const [inspectingCard, setInspectingCard] = useState<OwnedCard | null>(null);
+  const [sharingCard, setSharingCard] = useState<OwnedCard | null>(null);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -169,6 +171,14 @@ export function GradingPage() {
           ) : null}
 
           <div className="relative z-10 flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => setSharingCard(gradedResult)}
+              className="game-btn inline-flex items-center gap-1.5 rounded-2xl border-emerald-700 bg-gradient-to-b from-emerald-400 to-teal-600 px-5 py-2.5 text-xs font-black text-slate-950"
+            >
+              <Share2 className="h-4 w-4" />
+              Compartir Slab
+            </button>
             <button
               type="button"
               onClick={() => setGradedResult(null)}
@@ -393,6 +403,15 @@ export function GradingPage() {
 
       {inspectingCard ? (
         <CardZoomModal card={inspectingCard} onClose={() => setInspectingCard(null)} />
+      ) : null}
+
+      {sharingCard ? (
+        <CardShareModal
+          card={sharingCard}
+          trainerName={state.profile.trainerName}
+          onClose={() => setSharingCard(null)}
+          onNotify={notify}
+        />
       ) : null}
     </div>
   );

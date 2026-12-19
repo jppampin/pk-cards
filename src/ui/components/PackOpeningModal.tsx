@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
-import { Award, ChevronRight, Coins, RotateCw, Sparkles, X } from 'lucide-react';
+import { Award, ChevronRight, Coins, RotateCw, Share2, Sparkles, X } from 'lucide-react';
 import { RARITY_LABELS_ES } from '@domain/models/card';
+import type { OwnedCard } from '@domain/models/collection';
 import { computeOwnedCardValueUsd } from '@domain/services/valuationEngine';
 import { useGame } from '../context/GameContext';
 import {
@@ -13,6 +14,7 @@ import { preloadCardImages } from '../animation/imagePreloader';
 import { AbsolRevealCinematic, isAbsolCard } from './AbsolRevealCinematic';
 import { BoosterPackArt, MysteryChestArt } from './BoosterPackArt';
 import { CardBackSvg } from './CardBackSvg';
+import { CardShareModal } from './CardShareModal';
 import { CinematicCanvasVfx } from './CinematicCanvasVfx';
 import { ElementalRevealFx, resolveElementTheme } from './ElementalRevealFx';
 import { PokemonCardView } from './PokemonCardView';
@@ -44,6 +46,7 @@ function PackOpeningModalContent() {
     openGradingForCard,
     setActiveTab,
     setSelectedCard,
+    notify,
     sound,
   } = useGame();
 
@@ -56,6 +59,7 @@ function PackOpeningModalContent() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [revealStep, setRevealStep] = useState<CardRevealStep>('back');
   const [cardMotion, setCardMotion] = useState<CardMotionState>('entering');
+  const [sharingCard, setSharingCard] = useState<OwnedCard | null>(null);
 
   const sealedStageRef = useRef<HTMLDivElement | null>(null);
   const packSurfaceRef = useRef<HTMLDivElement | null>(null);
@@ -895,6 +899,17 @@ function PackOpeningModalContent() {
                 'Ver resumen del botín'
               )}
             </button>
+
+            {isRevealed ? (
+              <button
+                type="button"
+                onClick={() => setSharingCard(currentCard)}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-4 py-2 text-xs font-extrabold text-emerald-200 transition hover:bg-emerald-500/25"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                Compartir esta carta
+              </button>
+            ) : null}
           </div>
         </div>
       ) : null}
@@ -968,6 +983,15 @@ function PackOpeningModalContent() {
             </div>
           </div>
         </div>
+      ) : null}
+
+      {sharingCard ? (
+        <CardShareModal
+          card={sharingCard}
+          trainerName={state.profile.trainerName}
+          onClose={() => setSharingCard(null)}
+          onNotify={notify}
+        />
       ) : null}
     </div>
   );

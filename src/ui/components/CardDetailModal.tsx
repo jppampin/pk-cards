@@ -7,6 +7,7 @@ import {
   Moon,
   RotateCcw,
   RotateCw,
+  Share2,
   ShieldCheck,
   Sparkles,
   X,
@@ -21,6 +22,7 @@ import {
 import { useGame } from '../context/GameContext';
 import { AbsolRevealCinematic, isAbsolCard } from './AbsolRevealCinematic';
 import { CardBackSvg } from './CardBackSvg';
+import { CardShareModal } from './CardShareModal';
 import { CardZoomModal } from './CardZoomModal';
 import { CinematicCanvasVfx } from './CinematicCanvasVfx';
 import { PokemonCardView } from './PokemonCardView';
@@ -36,12 +38,14 @@ export function CardDetailModal() {
     toggleFavorite,
     sellCard,
     openGradingForCard,
+    notify,
     sound,
     busy,
   } = useGame();
 
   const [showBack, setShowBack] = useState(false);
   const [zoomOpen, setZoomOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [absolReplayStage, setAbsolReplayStage] = useState<
     'idle' | 'charging' | 'climax' | 'revealed'
   >('idle');
@@ -72,6 +76,7 @@ export function CardDetailModal() {
     clearReplayTimers();
     setShowBack(false);
     setZoomOpen(false);
+    setShareOpen(false);
     setAbsolReplayStage('idle');
     return clearReplayTimers;
   }, [selectedCard?.instanceId]);
@@ -391,12 +396,12 @@ export function CardDetailModal() {
             </div>
 
             {/* Juicy Game Action Buttons */}
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void toggleFavorite(selectedCard.instanceId)}
-                className={`game-btn flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-xs font-black ${
+                className={`game-btn flex items-center justify-center gap-2 rounded-2xl px-3 py-3 text-xs font-black ${
                   selectedCard.isFavorite
                     ? 'border-rose-700 bg-gradient-to-b from-rose-400 to-rose-600 text-white'
                     : 'border-slate-800 bg-slate-800 text-slate-100'
@@ -405,7 +410,16 @@ export function CardDetailModal() {
                 <Heart
                   className={`h-4 w-4 ${selectedCard.isFavorite ? 'fill-white' : ''}`}
                 />
-                {selectedCard.isFavorite ? 'Favorita' : 'Favorita'}
+                Favorita
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShareOpen(true)}
+                className="game-btn flex items-center justify-center gap-1.5 rounded-2xl border-teal-700 bg-gradient-to-b from-emerald-400 to-teal-600 px-3 py-3 text-xs font-black text-slate-950"
+              >
+                <Share2 className="h-4 w-4" />
+                Compartir
               </button>
 
               {!grade ? (
@@ -447,6 +461,15 @@ export function CardDetailModal() {
 
       {zoomOpen ? (
         <CardZoomModal card={selectedCard} onClose={() => setZoomOpen(false)} />
+      ) : null}
+
+      {shareOpen ? (
+        <CardShareModal
+          card={selectedCard}
+          trainerName={state?.profile.trainerName ?? 'Entrenadora'}
+          onClose={() => setShareOpen(false)}
+          onNotify={notify}
+        />
       ) : null}
 
       {absolReplayStage !== 'idle' ? (

@@ -4,6 +4,13 @@ Todos los cambios relevantes de **PokéVault (`pk-cards`)** se documentan en est
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-19
+
+### Added
+- **Compartir cartas de tu colección como postal PNG + mensaje (`CardShareModal.tsx`, `cardShareImage.ts`, `cardShareFormatter.ts`):** generador Canvas 2D (`900×1260`) sin dependencias externas con arte real `.webp`, encabezado oficial de *Slab* (`PKA`/`PSA`/`BGS` + nota + certificado + subnotas) cuando está gradeada, acabado, valor USD y firma de entrenadora.
+- **Envío por WhatsApp y otras apps con mensaje editable:** modal con vista previa en vivo, 3 tonos rápidos (`Presumir`, `Con valor`, `Corto`), Web Share API Level 2 (`navigator.share` con archivo PNG + texto en móviles/apps compatibles), acceso directo a **WhatsApp** (`wa.me`), descarga PNG y copia al portapapeles.
+- **Accesos directos en 3 pantallas:** botón **Compartir** en el detalle de carta (`CardDetailModal.tsx`), **Compartir Slab** tras recibir calificación (`GradingPage.tsx`) y **Compartir esta carta** al revelar una carta en apertura (`PackOpeningModal.tsx`).
+
 ## [1.3.0] - 2026-12-19
 
 ### Added
