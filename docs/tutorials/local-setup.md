@@ -6,7 +6,7 @@ Esta guía te lleva desde un clon limpio del repositorio hasta correr **PokéVau
 
 ## 1. Verificar prerrequisitos
 
-Comprobá que tenés Node.js (`>= 20`) y npm instalados:
+Comprobá que tenés Node.js (`>= 24`, ver `.nvmrc`) y npm instalados:
 
 ```bash
 node -v

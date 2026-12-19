@@ -6,7 +6,7 @@ Gracias por colaborar en **PokéVault (`pk-cards`)**. Este proyecto mantiene una
 
 ## 1. Requisitos del entorno
 
-- **Node.js** `>= 20` y **npm**
+- **Node.js** `>= 24` (ver `.nvmrc`) y **npm**
 - **Python 3** (usado por `scripts/check-docs.sh` para validar presupuesto de diagramas Mermaid y enlaces Markdown)
 
 ## 2. Reglas de arquitectura

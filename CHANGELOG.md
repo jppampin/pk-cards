@@ -4,8 +4,15 @@ Todos los cambios relevantes de **PokéVault (`pk-cards`)** se documentan en est
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-19
+
 ### Added
 - **Publicación PWA en GitHub Pages (`https://jppampin.github.io/pk-cards/`):** workflow `.github/workflows/deploy-pages.yml` de mínimo privilegio, íconos PNG reales (`192×192`, `512×512`, `apple-touch-icon.png`) para instalación nativa en Android, soporte de subruta `VITE_BASE_PATH` / `BASE_URL` en Vite, catálogo y cartas sin romper respaldos portables, y botón in-app **Instalar App** (`usePwaInstall.ts`).
+- **Pinning de runtime Node.js 24 LTS:** archivo `.nvmrc` (`24`) y declaración `"engines": { "node": ">=24.0.0" }` en `package.json`.
+
+### Changed
+- **Migración de GitHub Actions de Node 20 (deprecado) a Node 24:** actualizadas las 5 Actions de `.github/workflows/deploy-pages.yml` (`checkout@v6`, `setup-node@v6` leyendo `.nvmrc`, `configure-pages@v6`, `upload-pages-artifact@v5`, `deploy-pages@v5`) y requisitos de entorno en `README.md`, `CONTRIBUTING.md` y `docs/tutorials/local-setup.md` a `Node.js >= 24`.
+- **Botón Demo de Absol:** ocultado en builds de producción.
 
 ## [1.1.0] - 2026-12-19
 

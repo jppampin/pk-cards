@@ -16,7 +16,7 @@ Simulador instalable (**PWA**) de colección y apertura de sobres y Mystery Boxe
 
 ## Inicio rápido
 
-Requisitos: **Node.js >= 20** y **npm**.
+Requisitos: **Node.js >= 24** (ver `.nvmrc`) y **npm**.
 
 ```bash
 # 1. Instalar dependencias
