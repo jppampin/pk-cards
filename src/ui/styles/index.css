@@ -143,7 +143,7 @@
   position: relative;
   width: 100%;
   transform-style: preserve-3d;
-  transition: transform 0.72s cubic-bezier(0.22, 1.15, 0.36, 1);
+  transition: transform 0.68s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
 }
 
@@ -183,17 +183,17 @@
 
 @keyframes pack-tear-top {
   0% {
-    transform: translateY(-22px) rotate(-18deg) scale(1);
+    transform: translate3d(0, -24px, 0) rotate(-22deg) scale(1);
     opacity: 1;
   }
   100% {
-    transform: translateY(-120px) translateX(70px) rotate(-32deg) scale(0.86);
+    transform: translate3d(76px, -135px, 0) rotate(-36deg) scale(0.84);
     opacity: 0;
   }
 }
 
 .animate-pack-tear {
-  animation: pack-tear-top 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: pack-tear-top var(--tear-ms, 820ms) cubic-bezier(0.55, 0.06, 0.85, 0.25) forwards;
 }
 
 @keyframes tear-spark {
@@ -448,11 +448,11 @@
   0% {
     opacity: 0;
   }
-  16% {
-    opacity: 1;
-  }
-  52% {
+  22% {
     opacity: 0.96;
+  }
+  48% {
+    opacity: 0.88;
   }
   100% {
     opacity: 0;
@@ -460,26 +460,26 @@
 }
 
 .animate-absol-whiteout {
-  animation: absol-whiteout 1.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: absol-whiteout 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes absol-card-emerge {
   0% {
-    transform: scale(1.28) translateY(-10px);
-    filter: brightness(3) drop-shadow(0 0 40px rgba(244, 63, 94, 1));
+    opacity: 1;
+    transform: perspective(1400px) translate3d(0, -6px, 60px) scale(1.24);
   }
-  40% {
-    transform: scale(1.06) translateY(0);
-    filter: brightness(1.35) drop-shadow(0 0 32px rgba(226, 232, 240, 0.9));
+  42% {
+    opacity: 1;
+    transform: perspective(1400px) translate3d(0, 0, 12px) scale(1.045);
   }
   100% {
-    transform: scale(1) translateY(0);
-    filter: brightness(1) drop-shadow(0 0 24px rgba(244, 63, 94, 0.55));
+    opacity: 1;
+    transform: perspective(1400px) translate3d(0, 0, 0) scale(1);
   }
 }
 
 .animate-absol-emerge {
-  animation: absol-card-emerge 0.95s cubic-bezier(0.22, 1.15, 0.36, 1) forwards;
+  animation: absol-card-emerge 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 /* =========================================================
@@ -519,28 +519,21 @@
 
 @keyframes heroic-3d-emerge {
   0% {
-    opacity: 0.4;
-    transform: perspective(1400px) translateZ(180px) rotateY(-28deg) rotateX(14deg) scale(1.36);
-    filter: brightness(2.8) saturate(0.5);
-  }
-  38% {
     opacity: 1;
-    transform: perspective(1400px) translateZ(40px) rotateY(8deg) rotateX(-4deg) scale(1.08);
-    filter: brightness(1.35) saturate(1.2);
+    transform: perspective(1400px) translate3d(0, 0, 56px) rotateY(-10deg) rotateX(6deg) scale(1.24);
   }
-  72% {
-    transform: perspective(1400px) translateZ(0px) rotateY(-3deg) rotateX(2deg) scale(0.99);
-    filter: brightness(1.06) saturate(1.06);
+  44% {
+    opacity: 1;
+    transform: perspective(1400px) translate3d(0, 0, 12px) rotateY(3deg) rotateX(-2deg) scale(1.04);
   }
   100% {
     opacity: 1;
-    transform: perspective(1400px) translateZ(0px) rotateY(0deg) rotateX(0deg) scale(1);
-    filter: brightness(1) saturate(1);
+    transform: perspective(1400px) translate3d(0, 0, 0) rotateY(0deg) rotateX(0deg) scale(1);
   }
 }
 
 .animate-heroic-3d-emerge {
-  animation: heroic-3d-emerge 1.05s cubic-bezier(0.22, 1.12, 0.36, 1) forwards;
+  animation: heroic-3d-emerge 0.98s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes letterbox-in {
@@ -561,23 +554,24 @@
 @keyframes cutscene-title-sweep {
   0% {
     opacity: 0;
-    letter-spacing: 0.65em;
-    transform: scale(0.88);
+    transform: translate3d(0, -6px, 0) scale(0.92);
   }
-  20%, 78% {
+  18% {
     opacity: 1;
-    letter-spacing: 0.28em;
-    transform: scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  82% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.04);
   }
   100% {
     opacity: 0;
-    letter-spacing: 0.45em;
-    transform: scale(1.08);
+    transform: translate3d(0, -4px, 0) scale(1.12);
   }
 }
 
 .animate-cutscene-title {
-  animation: cutscene-title-sweep 2.6s ease-in-out forwards;
+  animation: cutscene-title-sweep var(--charge-ms, 2900ms) cubic-bezier(0.45, 0.05, 0.78, 0.25) forwards;
 }
 
 /* =========================================================
@@ -618,161 +612,250 @@
   animation: chest-3d-rumble 0.72s ease-in-out infinite;
 }
 
-@keyframes chest-lid-swing {
+@keyframes chest-open-settle {
   0% {
-    transform: translateZ(92px) rotateX(0deg);
-  }
-  25% {
-    transform: translateZ(92px) rotateX(-32deg);
+    transform: rotateX(-14deg) rotateY(0deg) translateY(0px) scale(1.09);
   }
   100% {
-    transform: translateZ(92px) rotateX(-132deg);
+    transform: rotateX(-16deg) rotateY(0deg) translateY(8px) scale(1.06);
+  }
+}
+
+.animate-chest-open-settle {
+  animation: chest-open-settle 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes chest-lid-swing {
+  0% {
+    transform: translateZ(92px) rotateX(var(--chest-lid-start-deg, 0deg));
+  }
+  100% {
+    transform: translateZ(92px) rotateX(-134deg);
   }
 }
 
 .animate-chest-lid-open {
   transform-origin: center top;
-  animation: chest-lid-swing 0.75s cubic-bezier(0.22, 1.25, 0.36, 1) forwards;
+  animation: chest-lid-swing 0.72s cubic-bezier(0.32, 0.08, 0.22, 1) forwards;
 }
 
 @keyframes chest-light-pillar {
   0% {
-    opacity: 0;
-    transform: translateX(-50%) scaleY(0.1) scaleX(0.45);
+    opacity: 0.78;
+    transform: translateX(-50%) scaleY(0.85) scaleX(0.9);
   }
-  28% {
+  35% {
     opacity: 1;
-    transform: translateX(-50%) scaleY(1.08) scaleX(1.15);
+    transform: translateX(-50%) scaleY(1.12) scaleX(1.18);
   }
   100% {
-    opacity: 0.95;
-    transform: translateX(-50%) scaleY(1.35) scaleX(1.5);
+    opacity: 0.96;
+    transform: translateX(-50%) scaleY(1.36) scaleX(1.5);
   }
 }
 
 .animate-chest-pillar {
   transform-origin: bottom center;
-  animation: chest-light-pillar 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: chest-light-pillar 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes chest-lock-pop {
   0% {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
+    transform: translate(-50%, -50%) translateZ(96px) scale(1);
   }
   35% {
     opacity: 1;
-    transform: translate(-50%, -85%) scale(1.45);
-    filter: brightness(2.8);
+    transform: translate(-50%, -85%) translateZ(120px) scale(1.38);
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -180%) scale(0.4) rotate(45deg);
+    transform: translate(-50%, -180%) translateZ(140px) scale(0.4) rotate(45deg);
   }
 }
 
 .animate-chest-lock-pop {
-  animation: chest-lock-pop 0.52s ease-out forwards;
+  animation: chest-lock-pop 0.56s cubic-bezier(0.55, 0.05, 0.85, 0.25) forwards;
 }
 
-/* Evolution-Style Silhouette Charge, Color Tease Glimpses & Climax Whiteout */
+/* Evolution-Style Silhouette Charge, Color Tease Glimpses & Climax Swell */
 .card-silhouette-base img,
 .card-silhouette-base svg {
   filter: brightness(0.03) contrast(1.45);
 }
 
-/* Regular card: 2 quick color-glimpse teases returning to dark silhouette */
+/* Regular card: unhurried anticipation first half, accelerating flashes toward climax */
 @keyframes evolution-tease-normal {
-  0%, 24% { filter: brightness(0.03) contrast(1.45); }
-  29% { filter: brightness(0.92) saturate(1.5) contrast(1.15); }
-  36%, 62% { filter: brightness(0.03) contrast(1.45); }
-  68% { filter: brightness(1.15) saturate(1.7) hue-rotate(25deg); }
-  75%, 92% { filter: brightness(0.03) contrast(1.5); }
-  100% { filter: brightness(2.6) saturate(0.2); }
+  0%, 38% { filter: brightness(0.03) contrast(1.45); }
+  44% { filter: brightness(0.85) saturate(1.45) contrast(1.15); }
+  52%, 72% { filter: brightness(0.03) contrast(1.45); }
+  78% { filter: brightness(1.18) saturate(1.65); }
+  84%, 92% { filter: brightness(0.04) contrast(1.5); }
+  100% { filter: brightness(2.4) saturate(0.25); }
 }
 
-/* Rare / Holo / Ultra / Secret: 4 accelerating chromatic transformation glimpses! */
+/* Rare / Holo / Ultra / Secret / Absol: calm start -> accelerating chromatic glimpses */
 @keyframes evolution-tease-epic {
-  0%, 16% { filter: brightness(0.03) contrast(1.5); }
-  20% { filter: brightness(0.85) saturate(1.6) hue-rotate(-30deg); }
-  25%, 40% { filter: brightness(0.03) contrast(1.5); }
-  45% { filter: brightness(1.05) saturate(1.8) hue-rotate(40deg); }
-  50%, 63% { filter: brightness(0.03) contrast(1.55); }
-  68% { filter: brightness(1.3) saturate(2.1) hue-rotate(120deg); }
-  73%, 82% { filter: brightness(0.03) contrast(1.6); }
-  86% { filter: brightness(1.65) saturate(1.9) hue-rotate(220deg); }
-  91% { filter: brightness(0.05) contrast(1.6); }
-  100% { filter: brightness(3.2) saturate(0.1); }
+  0%, 28% { filter: brightness(0.03) contrast(1.5); }
+  33% { filter: brightness(0.82) saturate(1.55); }
+  40%, 56% { filter: brightness(0.03) contrast(1.5); }
+  61% { filter: brightness(1.08) saturate(1.75); }
+  66%, 76% { filter: brightness(0.03) contrast(1.55); }
+  81% { filter: brightness(1.38) saturate(1.85); }
+  85%, 90% { filter: brightness(0.05) contrast(1.6); }
+  94% { filter: brightness(1.8) saturate(1.4); }
+  100% { filter: brightness(2.8) saturate(0.15); }
 }
 
 .evolution-tease-normal img,
 .evolution-tease-normal svg {
-  animation: evolution-tease-normal 1.35s ease-in-out forwards;
+  animation: evolution-tease-normal var(--charge-ms, 1950ms) linear forwards;
 }
 
 .evolution-tease-epic img,
 .evolution-tease-epic svg {
-  animation: evolution-tease-epic 2.15s ease-in-out forwards;
+  animation: evolution-tease-epic var(--charge-ms, 2900ms) linear forwards;
 }
 
-/* Chromatic transformation color wash over silhouette */
+/* GPU-composited luminous aura wash (static gradient, animates only transform + opacity) */
 @keyframes transformation-prism-wash {
-  0%, 18% { opacity: 0.12; background: radial-gradient(circle, rgba(56,189,248,0.6), transparent 70%); }
-  22% { opacity: 0.72; background: radial-gradient(circle, rgba(56,189,248,0.85), transparent 72%); }
-  28%, 42% { opacity: 0.14; background: radial-gradient(circle, rgba(168,85,247,0.6), transparent 70%); }
-  47% { opacity: 0.78; background: radial-gradient(circle, rgba(236,72,153,0.9), transparent 72%); }
-  54%, 66% { opacity: 0.16; background: radial-gradient(circle, rgba(251,191,36,0.7), transparent 70%); }
-  71% { opacity: 0.85; background: radial-gradient(circle, rgba(253,224,71,0.95), transparent 72%); }
-  78% { opacity: 0.2; }
-  88% { opacity: 0.92; background: radial-gradient(circle, rgba(255,255,255,0.95), rgba(253,224,71,0.75) 55%, transparent 78%); }
-  100% { opacity: 1; background: radial-gradient(circle, #ffffff, rgba(255,255,255,0.9) 65%, transparent 90%); }
+  0% {
+    opacity: 0.08;
+    transform: scale(0.92);
+  }
+  45% {
+    opacity: 0.24;
+    transform: scale(0.97);
+  }
+  75% {
+    opacity: 0.56;
+    transform: scale(1.02);
+  }
+  92% {
+    opacity: 0.86;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
 }
 
 .animate-prism-wash {
-  animation: transformation-prism-wash var(--charge-ms, 1350ms) ease-in-out forwards;
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(253, 224, 71, 0.55) 42%,
+    rgba(236, 72, 153, 0.28) 72%,
+    transparent 92%
+  );
+  animation: transformation-prism-wash var(--charge-ms, 1950ms) cubic-bezier(0.55, 0.04, 0.88, 0.25) forwards;
   mix-blend-mode: screen;
+  will-change: transform, opacity;
 }
 
-/* Inward-collapsing anticipation energy rings before the explosion */
-@keyframes energy-implode {
+@keyframes energy-pulse-accelerate {
   0% {
-    opacity: 0;
-    transform: scale(1.95);
+    opacity: 0.28;
+    transform: scale(0.84);
   }
-  25% {
-    opacity: 0.85;
+  55% {
+    opacity: 0.52;
+    transform: scale(0.98);
   }
   100% {
-    opacity: 0;
-    transform: scale(0.32);
+    opacity: 0.92;
+    transform: scale(1.22);
   }
 }
 
-.animate-energy-implode {
-  animation: energy-implode 0.72s cubic-bezier(0.4, 0, 0.9, 0.5) infinite;
+.animate-energy-pulse {
+  animation: energy-pulse-accelerate var(--charge-ms, 1950ms) cubic-bezier(0.55, 0.04, 0.88, 0.25) forwards;
 }
 
-/* Escalating heartbeat tremble (gentle start -> frantic climax) */
+/* Escalating heartbeat tremble (calm first half -> accelerating climax, ends at scale 1.16) */
 @keyframes card-shake-escalate {
-  0%, 10% { transform: translate(0, 0) rotate(0deg) scale(1); }
-  16% { transform: translate(-2px, 1px) rotate(-0.8deg) scale(1.01); }
-  22% { transform: translate(2px, -1px) rotate(0.8deg) scale(1.01); }
-  30% { transform: translate(-3px, -1px) rotate(-1.4deg) scale(1.02); }
-  38% { transform: translate(3px, 2px) rotate(1.5deg) scale(1.03); }
-  46% { transform: translate(-5px, 1px) rotate(-2.2deg) scale(1.04); }
-  54% { transform: translate(5px, -2px) rotate(2.4deg) scale(1.05); }
-  62% { transform: translate(-6px, 2px) rotate(-2.8deg) scale(1.06); }
-  68% { transform: translate(7px, -2px) rotate(3.1deg) scale(1.08); }
-  74% { transform: translate(-8px, -3px) rotate(-3.5deg) scale(1.09); }
-  80% { transform: translate(8px, 3px) rotate(3.6deg) scale(1.11); }
-  85% { transform: translate(-9px, 2px) rotate(-4deg) scale(1.12); }
-  90% { transform: translate(9px, -3px) rotate(4.2deg) scale(1.14); }
-  95% { transform: translate(-6px, 2px) rotate(-2.5deg) scale(1.16); }
-  100% { transform: translate(0, 0) rotate(0deg) scale(1.18); }
+  0%, 20% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  32% { transform: translate3d(-1.5px, 0.8px, 0) rotate(-0.5deg) scale(1.01); }
+  44% { transform: translate3d(2px, -1px, 0) rotate(0.7deg) scale(1.02); }
+  56% { transform: translate3d(-3px, -1px, 0) rotate(-1.2deg) scale(1.04); }
+  65% { transform: translate3d(4px, 1.5px, 0) rotate(1.6deg) scale(1.06); }
+  73% { transform: translate3d(-5.5px, 2px, 0) rotate(-2.2deg) scale(1.08); }
+  80% { transform: translate3d(6.5px, -2px, 0) rotate(2.7deg) scale(1.1); }
+  86% { transform: translate3d(-7.5px, -2.5px, 0) rotate(-3.1deg) scale(1.12); }
+  92% { transform: translate3d(8px, 2.5px, 0) rotate(3.3deg) scale(1.14); }
+  96% { transform: translate3d(-4px, 1px, 0) rotate(-1.6deg) scale(1.15); }
+  100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1.16); }
 }
 
 .animate-card-shake {
-  animation: card-shake-escalate var(--charge-ms, 1350ms) ease-in forwards;
+  animation: card-shake-escalate var(--charge-ms, 1950ms) cubic-bezier(0.52, 0.04, 0.88, 0.24) forwards;
+}
+
+/* Seamless bridge between card-shake (scale 1.16) and heroic/absol emerge (scale 1.24) */
+@keyframes climax-swell {
+  0% {
+    transform: scale(1.16);
+  }
+  100% {
+    transform: scale(1.24);
+  }
+}
+
+.animate-climax-swell {
+  animation: climax-swell var(--climax-ms, 380ms) cubic-bezier(0.45, 0.05, 0.85, 0.3) forwards;
+}
+
+/* Preserve the peak luminous charge brightness across climax_flash so the card never flickers dark */
+.animate-climax-swell img,
+.animate-climax-swell svg {
+  filter: brightness(2.6) saturate(0.2);
+}
+
+/* Smooth card-to-card deck transitions & phase crossfade */
+@keyframes card-deal-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(18px, 24px, 0) rotate(3deg) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+}
+
+.animate-card-deal-in {
+  animation: card-deal-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes card-exit-out {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-68px, -14px, 0) rotate(-6deg) scale(0.9);
+  }
+}
+
+.animate-card-exit {
+  animation: card-exit-out 0.26s cubic-bezier(0.55, 0.05, 0.85, 0.25) forwards;
+}
+
+@keyframes phase-fade-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-phase-enter {
+  animation: phase-fade-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 /* Majestic emergence out of the blinding whiteout */
@@ -816,7 +899,7 @@
 }
 
 .animate-screen-flash {
-  animation: screen-flash-burst 0.98s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: screen-flash-burst var(--tear-ms, 820ms) cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 /* Reveal Flash, Light Rays & Sparkle Star Burst */

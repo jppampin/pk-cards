@@ -1,20 +1,20 @@
 # Mapa del Código Fuente (`src/`)
 
-Inventario exacto de los **38 archivos** de `src/` (**9.060 LOC** totales: **31 archivos de producción / 8.432 LOC** y **7 suites de pruebas / 628 LOC**).
+Inventario exacto de los **46 archivos** de `src/` (**38 archivos de producción** y **8 suites de pruebas**).
 
 ---
 
 ## Resumen por capa
 
-| Capa | Producción (archivos / LOC) | Tests (archivos / LOC) | Total (archivos / LOC) |
+| Capa | Producción (archivos) | Tests (archivos) | Total (archivos) |
 |---|---:|---:|---:|
-| `src/domain/` | 9 / 1.358 | 5 / 405 | 14 / 1.763 |
-| `src/application/` | 2 / 633 | 1 / 195 | 3 / 828 |
-| `src/infrastructure/` | 4 / 1.350 | 1 / 28 | 5 / 1.378 |
-| `src/app/` | 1 / 40 | 0 / 0 | 1 / 40 |
-| `src/ui/` | 14 / 5.030 | 0 / 0 | 14 / 5.030 |
-| Raíz `src/` | 1 / 21 | 0 / 0 | 1 / 21 |
-| **Total** | **31 / 8.432** | **7 / 628** | **38 / 9.060** |
+| `src/domain/` | 9 | 5 | 14 |
+| `src/application/` | 2 | 1 | 3 |
+| `src/infrastructure/` | 4 | 1 | 5 |
+| `src/app/` | 1 | 0 | 1 |
+| `src/ui/` | 20 | 1 | 21 |
+| Raíz `src/` (`main.tsx`, `vite-env.d.ts`) | 2 | 0 | 2 |
+| **Total** | **38** | **8** | **46** |
 
 ---
 
@@ -93,11 +93,14 @@ Componentes React (*Humble Objects*) y hoja de estilos de juego/animaciones.
 | `src/ui/components/PackOpeningModal.tsx` | 623 | Modal de apertura cinematográfica: rasgado progresivo → dorso → silueta elemental con amagues → destello de clímax → aparición y resumen |
 | `src/ui/components/PokemonCardView.tsx` | 416 | Carta holográfica 3D táctil/mouse, carcasa *Slab*, arte SVG de respaldo y renderizado visual de fallas físicas |
 | `src/ui/components/RevealEffects.tsx` | 193 | Rayos giratorios traseros (`layer="back"`) y destello blanco/dorado + triple shockwave + 16 estrellas en primer plano (`layer="front"`) |
-| `src/ui/styles/index.css` | 520 | Tailwind CSS v4, botones `.game-btn`, shaders holo 3D, volteo `rotateY`, animaciones de evolución y hojas del álbum |
+| `src/ui/animation/canvasSprites.ts` | 158 | Caché acotada de sprites offscreen (halo horneado) para dibujar partículas Canvas vía `drawImage` sin `shadowBlur` |
+| `src/ui/animation/choreography.ts` | 112 | Curvas de anticipación con aceleración final (`easeInAnticipate`, `easeProgressiveRip`), `clampDeltaSec` (`<= 0.05s`) y cronogramas únicos por rareza |
+| `src/ui/animation/imagePreloader.ts` | 45 | Resolución `BASE_URL` y precarga + decodificación asíncrona (`img.decode()`) de cartas `.webp` antes de la revelación |
+| `src/ui/styles/index.css` | 1070 | Tailwind CSS v4, botones `.game-btn`, shaders holo 3D, volteo `rotateY`, animaciones GPU-compositadas de apertura y hojas del álbum |
 
 ---
 
-## 6. Suite de Pruebas (`Vitest` — 7 archivos, 23 tests)
+## 6. Suite de Pruebas (`Vitest` — 8 archivos, 30 tests)
 
 | Archivo de prueba | LOC | Qué valida |
 |---|---:|---|
@@ -106,5 +109,6 @@ Componentes React (*Humble Objects*) y hoja de estilos de juego/animaciones.
 | `src/domain/services/__tests__/packOpeningEngine.test.ts` | 81 | Distribución de 10 cartas por sobre y garantías de Mystery Box Mítica (2 tests) |
 | `src/domain/services/__tests__/saveValidator.test.ts` | 146 | Recálculo de multiplicador, rechazo de overflow/claves inseguras/duplicados y validación de `condition` (3 tests) |
 | `src/domain/services/__tests__/valuationEngine.test.ts` | 61 | Multiplicadores de acabado, *Slabs* 10/Pristine y precio de venta mínimo (3 tests) |
-| `src/application/use-cases/__tests__/gameUseCases.test.ts` | 195 | Ciclo completo con puertos en memoria: inicio, sobres, Modo Libre, gradeo, venta de repetidas, regalo 24h y `refreshCollectionPrices` (7 tests) |
+| `src/application/use-cases/__tests__/gameUseCases.test.ts` | 195 | Ciclo completo con puertos en memoria: inicio, sobres, Modo Libre, gradeo, venta de repetidas, regalo 24h y `refreshCollectionPrices` (8 tests) |
 | `src/infrastructure/catalog/__tests__/tcgdexCatalogAdapter.test.ts` | 28 | Normalización de rarezas ES/EN y sanitización anti-traversal de rutas `/cards/*.webp` (2 tests) |
+| `src/ui/animation/__tests__/choreography.test.ts` | 73 | Clamping de delta-time (`<= 0.05s`), curvas de aceleración progresiva y coherencia de cronogramas por rareza (6 tests) |

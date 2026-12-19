@@ -1,8 +1,15 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { Award, ChevronRight, Coins, RotateCw, Sparkles, X } from 'lucide-react';
 import { RARITY_LABELS_ES } from '@domain/models/card';
 import { computeOwnedCardValueUsd } from '@domain/services/valuationEngine';
 import { useGame } from '../context/GameContext';
+import {
+  OPEN_TIMINGS,
+  easeProgressiveRip,
+  getRevealTimings,
+  type RevealIntensityTier,
+} from '../animation/choreography';
+import { preloadCardImages } from '../animation/imagePreloader';
 import { AbsolRevealCinematic, isAbsolCard } from './AbsolRevealCinematic';
 import { BoosterPackArt, MysteryChestArt } from './BoosterPackArt';
 import { CardBackSvg } from './CardBackSvg';
@@ -12,13 +19,12 @@ import { PokemonCardView } from './PokemonCardView';
 import { RevealEffects } from './RevealEffects';
 
 type OpeningPhase = 'sealed' | 'revealing' | 'summary';
-// Suspense choreography:
-// 1) back -> 2) silhouette_charging (flip + escalating tremble + elemental buildup + color teases)
-// -> 3) climax_flash (blinding whiteout + elemental burst BEFORE reveal!) -> 4) revealed
-type CardRevealStep = 'back' | 'silhouette_charging' | 'climax_flash' | 'revealed';
-
-const CLIMAX_WHITEOUT_MS = 280;
-const AUTO_RIP_DURATION_MS = 740;
+// Smooth continuous suspense choreography:
+// back -> flipping (3D turn passes 90deg) -> silhouette_charging (accelerating tension)
+// -> climax_flash (seamless swell + Canvas burst) -> revealed (Canvas decays behind emerged card)
+type CardRevealStep = 'back' | 'flipping' | 'silhouette_charging' | 'climax_flash' | 'revealed';
+type CardMotionState = 'entering' | 'idle' | 'exiting';
+type RipStage = 'idle' | 'active' | 'done';
 
 export function PackOpeningModal() {
   const { openingSession } = useGame();
@@ -46,19 +52,48 @@ function PackOpeningModalContent() {
   );
   const [isTearing, setIsTearing] = useState(false);
   const [isAutoRipping, setIsAutoRipping] = useState(false);
+  const [ripStage, setRipStage] = useState<RipStage>('idle');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [revealStep, setRevealStep] = useState<CardRevealStep>('back');
-  const [ripProgress, setRipProgress] = useState(0);
+  const [cardMotion, setCardMotion] = useState<CardMotionState>('entering');
 
+  const sealedStageRef = useRef<HTMLDivElement | null>(null);
   const packSurfaceRef = useRef<HTMLDivElement | null>(null);
+  const ripBarFillRef = useRef<HTMLDivElement | null>(null);
+  const ripStatusTextRef = useRef<HTMLParagraphElement | null>(null);
+  const ripProgressRef = useRef(0);
+  const ripStageRef = useRef<RipStage>('idle');
+  const isTearingRef = useRef(false);
   const isDraggingPackRef = useRef(false);
   const dragOriginXRef = useRef(0);
   const dragOriginPctRef = useRef(0);
+  const dragWidthRef = useRef(260);
   const lastTickBucketRef = useRef(0);
   const autoRipRafRef = useRef<number | null>(null);
   const tearTimerRef = useRef<number | null>(null);
+  const flipTimerRef = useRef<number | null>(null);
   const chargeTimerRef = useRef<number | null>(null);
   const climaxTimerRef = useRef<number | null>(null);
+  const transitionTimerRef = useRef<number | null>(null);
+
+  const clearRevealTimers = () => {
+    if (flipTimerRef.current !== null) {
+      window.clearTimeout(flipTimerRef.current);
+      flipTimerRef.current = null;
+    }
+    if (chargeTimerRef.current !== null) {
+      window.clearTimeout(chargeTimerRef.current);
+      chargeTimerRef.current = null;
+    }
+    if (climaxTimerRef.current !== null) {
+      window.clearTimeout(climaxTimerRef.current);
+      climaxTimerRef.current = null;
+    }
+    if (transitionTimerRef.current !== null) {
+      window.clearTimeout(transitionTimerRef.current);
+      transitionTimerRef.current = null;
+    }
+  };
 
   const clearAllTimers = () => {
     if (autoRipRafRef.current !== null) {
@@ -69,26 +104,13 @@ function PackOpeningModalContent() {
       window.clearTimeout(tearTimerRef.current);
       tearTimerRef.current = null;
     }
-    if (chargeTimerRef.current !== null) {
-      window.clearTimeout(chargeTimerRef.current);
-      chargeTimerRef.current = null;
-    }
-    if (climaxTimerRef.current !== null) {
-      window.clearTimeout(climaxTimerRef.current);
-      climaxTimerRef.current = null;
-    }
+    clearRevealTimers();
   };
 
-  const clearRevealTimers = () => {
-    if (chargeTimerRef.current !== null) {
-      window.clearTimeout(chargeTimerRef.current);
-      chargeTimerRef.current = null;
-    }
-    if (climaxTimerRef.current !== null) {
-      window.clearTimeout(climaxTimerRef.current);
-      climaxTimerRef.current = null;
-    }
-  };
+  useEffect(() => {
+    if (!openingSession) return;
+    preloadCardImages(openingSession.cards.map((c) => c.snapshot.imageUrl));
+  }, [openingSession]);
 
   useEffect(() => {
     return () => {
@@ -96,21 +118,27 @@ function PackOpeningModalContent() {
     };
   }, []);
 
+  const cards = openingSession?.cards ?? [];
+  const totalValueUsd = useMemo(
+    () => cards.reduce((sum, c) => sum + computeOwnedCardValueUsd(c), 0),
+    [cards],
+  );
+  const bestCard = useMemo(
+    () =>
+      [...cards].sort(
+        (a, b) => computeOwnedCardValueUsd(b) - computeOwnedCardValueUsd(a),
+      )[0],
+    [cards],
+  );
+
   if (!openingSession || !state) return null;
 
-  const cards = openingSession.cards;
   const currentCard = cards[currentIndex];
   const remainingBehind = Math.min(3, Math.max(0, cards.length - currentIndex - 1));
-  const totalValueUsd = cards.reduce(
-    (sum, c) => sum + computeOwnedCardValueUsd(c),
-    0,
-  );
-  const bestCard = [...cards].sort(
-    (a, b) => computeOwnedCardValueUsd(b) - computeOwnedCardValueUsd(a),
-  )[0];
+  const isMysteryBox = openingSession.kind === 'mystery_box';
+  const containerTimings = isMysteryBox ? OPEN_TIMINGS.chest : OPEN_TIMINGS.pack;
 
   const isAbsol = Boolean(currentCard && isAbsolCard(currentCard.snapshot.name));
-
   const isEpicReveal =
     isAbsol ||
     (currentCard &&
@@ -132,8 +160,8 @@ function PackOpeningModalContent() {
     ? resolveElementTheme(currentCard.snapshot.types, currentCard.snapshot.category)
     : resolveElementTheme([]);
 
-  const chargeDurationMs = isAbsol ? 3450 : isEpicReveal ? 2350 : 1550;
-  const climaxDurationMs = isAbsol ? 720 : isBigHit ? 380 : CLIMAX_WHITEOUT_MS;
+  const revealTier: RevealIntensityTier = isAbsol ? 'absol' : isEpicReveal ? 'high' : 'normal';
+  const revealTimings = getRevealTimings(revealTier);
 
   const emitProgressTick = (pct: number) => {
     const bucket = Math.floor(pct / 12);
@@ -143,13 +171,62 @@ function PackOpeningModalContent() {
     }
   };
 
-  const isMysteryBox = openingSession.kind === 'mystery_box';
+  /**
+   * Mutates rip progress via CSS custom properties & GPU transform directly so
+   * dragging/auto-ripping runs at full display Hz with zero React re-renders.
+   */
+  const applyRipVisualProgress = (rawPct: number) => {
+    const clamped = Math.min(100, Math.max(0, rawPct));
+    ripProgressRef.current = clamped;
+    const unit = clamped / 100;
+
+    if (sealedStageRef.current) {
+      sealedStageRef.current.style.setProperty('--rip', unit.toFixed(4));
+      sealedStageRef.current.style.setProperty('--rip-pct', `${clamped.toFixed(1)}%`);
+      sealedStageRef.current.style.setProperty('--chest-lid-deg', `${(-unit * 95).toFixed(1)}deg`);
+      sealedStageRef.current.style.setProperty(
+        '--chest-lid-start-deg',
+        `${(-unit * 95).toFixed(1)}deg`,
+      );
+    }
+
+    if (ripBarFillRef.current) {
+      ripBarFillRef.current.style.transform = `scaleX(${Math.max(0.06, unit).toFixed(4)})`;
+    }
+
+    if (ripStatusTextRef.current) {
+      const rounded = Math.round(clamped);
+      if (isMysteryBox) {
+        ripStatusTextRef.current.textContent =
+          rounded <= 0
+            ? '🎁 Arrastrá sobre el cofre o tocá el botón para abrirlo en 3D'
+            : rounded < 100
+              ? `Destrabando cofre 3D... ${rounded}%`
+              : '✨ ¡Cofre abierto! ¡Mirá el botín!';
+      } else {
+        ripStatusTextRef.current.textContent =
+          rounded <= 0
+            ? '✂️ Arrastrá de izquierda a derecha sobre el sobre para rasgarlo'
+            : rounded < 100
+              ? `Rasgando sobre... ${rounded}% (¡seguí arrastrando!)`
+              : '✨ ¡Sobre abierto!';
+      }
+    }
+
+    if (clamped > 0 && ripStageRef.current === 'idle') {
+      ripStageRef.current = 'active';
+      setRipStage('active');
+    }
+  };
 
   const completeTearOpen = () => {
-    if (isTearing || phase !== 'sealed') return;
+    if (isTearingRef.current) return;
+    isTearingRef.current = true;
     isDraggingPackRef.current = false;
     setIsAutoRipping(false);
-    setRipProgress(100);
+    applyRipVisualProgress(100);
+    ripStageRef.current = 'done';
+    setRipStage('done');
     setIsTearing(true);
     if (isMysteryBox) {
       sound.playMysteryBoxUnlock(state.profile.soundEnabled);
@@ -157,31 +234,35 @@ function PackOpeningModalContent() {
       sound.playRip(state.profile.soundEnabled);
     }
 
-    tearTimerRef.current = window.setTimeout(
-      () => {
-        setIsTearing(false);
-        setPhase('revealing');
-        setCurrentIndex(0);
-        setRevealStep('back');
-      },
-      isMysteryBox ? 1150 : 520,
-    );
+    tearTimerRef.current = window.setTimeout(() => {
+      isTearingRef.current = false;
+      setIsTearing(false);
+      setPhase('revealing');
+      setCurrentIndex(0);
+      setRevealStep('back');
+      setCardMotion('entering');
+    }, containerTimings.tearBurstMs);
   };
 
   const startProgressiveAutoRip = () => {
-    if (isTearing || isAutoRipping || phase !== 'sealed') return;
+    if (isTearingRef.current || isAutoRipping || phase !== 'sealed') return;
+    sound.warmUp(state.profile.soundEnabled);
     setIsAutoRipping(true);
-    const startPct = ripProgress;
+    if (ripStageRef.current === 'idle') {
+      ripStageRef.current = 'active';
+      setRipStage('active');
+    }
+    const startPct = ripProgressRef.current;
     const startTime = performance.now();
-    const duration = Math.max(240, AUTO_RIP_DURATION_MS * ((100 - startPct) / 100));
+    const duration = Math.max(260, containerTimings.autoRipMs * ((100 - startPct) / 100));
 
     const step = (now: number) => {
       const elapsed = now - startTime;
       const t = Math.min(1, elapsed / duration);
-      // Ease-in-out progressive human tear feel
-      const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-      const nextPct = Math.round(startPct + (100 - startPct) * eased);
-      setRipProgress(nextPct);
+      // Accelerating progressive rip so tension builds and snaps cleanly at the end.
+      const eased = easeProgressiveRip(t);
+      const nextPct = startPct + (100 - startPct) * eased;
+      applyRipVisualProgress(nextPct);
       emitProgressTick(nextPct);
 
       if (t < 1) {
@@ -197,20 +278,20 @@ function PackOpeningModalContent() {
 
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (isTearing || isAutoRipping) return;
+    sound.warmUp(state.profile.soundEnabled);
     e.currentTarget.setPointerCapture(e.pointerId);
     isDraggingPackRef.current = true;
     dragOriginXRef.current = e.clientX;
-    dragOriginPctRef.current = ripProgress;
+    dragOriginPctRef.current = ripProgressRef.current;
+    dragWidthRef.current = packSurfaceRef.current?.getBoundingClientRect().width ?? 260;
   };
 
   const handlePointerMove = (e: PointerEvent<HTMLDivElement>) => {
     if (!isDraggingPackRef.current || isTearing || isAutoRipping) return;
-    const width = packSurfaceRef.current?.getBoundingClientRect().width ?? 260;
     const deltaX = e.clientX - dragOriginXRef.current;
-    // Allow left-to-right (natural tear) or right-to-left drag smoothly
-    const progressDelta = (Math.abs(deltaX) / (width * 0.85)) * 100;
-    const nextPct = Math.min(100, Math.max(0, Math.round(dragOriginPctRef.current + progressDelta)));
-    setRipProgress(nextPct);
+    const progressDelta = (Math.abs(deltaX) / (dragWidthRef.current * 0.85)) * 100;
+    const nextPct = Math.min(100, Math.max(0, dragOriginPctRef.current + progressDelta));
+    applyRipVisualProgress(nextPct);
     emitProgressTick(nextPct);
 
     if (nextPct >= 90) {
@@ -223,7 +304,7 @@ function PackOpeningModalContent() {
     isDraggingPackRef.current = false;
     if (isTearing || isAutoRipping) return;
 
-    if (ripProgress >= 80) {
+    if (ripProgressRef.current >= 78) {
       startProgressiveAutoRip();
     }
   };
@@ -243,42 +324,40 @@ function PackOpeningModalContent() {
 
     climaxTimerRef.current = window.setTimeout(() => {
       setRevealStep('revealed');
-    }, climaxDurationMs);
+    }, revealTimings.climaxPeakMs);
   };
 
   const startSilhouetteReveal = () => {
-    if (!currentCard || revealStep !== 'back') return;
-    setRevealStep('silhouette_charging');
-    if (isAbsol) {
-      sound.playAbsolEclipseCharge(state.profile.soundEnabled);
-    } else {
-      sound.playChargeShake(
-        state.profile.soundEnabled,
-        currentCard.grade ? 'secret_rare' : currentCard.snapshot.rarityTier,
-      );
-      sound.playElementalCue(state.profile.soundEnabled, elementTheme.key);
-    }
-
+    if (!currentCard || revealStep !== 'back' || cardMotion === 'exiting') return;
+    sound.warmUp(state.profile.soundEnabled);
     clearRevealTimers();
-    chargeTimerRef.current = window.setTimeout(() => {
-      triggerClimaxFlashAndReveal();
-    }, chargeDurationMs);
+    setCardMotion('idle');
+    setRevealStep('flipping');
+
+    // Wait for the 3D flip to cross 90deg before engaging charge tension & Canvas vortex.
+    flipTimerRef.current = window.setTimeout(() => {
+      setRevealStep('silhouette_charging');
+      if (isAbsol) {
+        sound.playAbsolEclipseCharge(state.profile.soundEnabled);
+      } else {
+        sound.playChargeShake(
+          state.profile.soundEnabled,
+          currentCard.grade ? 'secret_rare' : currentCard.snapshot.rarityTier,
+        );
+        sound.playElementalCue(state.profile.soundEnabled, elementTheme.key);
+      }
+
+      chargeTimerRef.current = window.setTimeout(() => {
+        triggerClimaxFlashAndReveal();
+      }, revealTimings.chargeMs);
+    }, revealTimings.flipHalfMs);
   };
 
-  const handleAdvanceCard = () => {
-    if (revealStep === 'back') {
-      startSilhouetteReveal();
-      return;
-    }
-    if (revealStep === 'silhouette_charging') {
-      triggerClimaxFlashAndReveal();
-      return;
-    }
-    if (revealStep === 'climax_flash') return;
-
+  const commitAdvanceToNext = () => {
     clearRevealTimers();
     if (openingSession.isDemo) {
       setRevealStep('back');
+      setCardMotion('entering');
       return;
     }
     const nextIdx = currentIndex + 1;
@@ -288,6 +367,30 @@ function PackOpeningModalContent() {
     }
     setRevealStep('back');
     setCurrentIndex(nextIdx);
+    setCardMotion('entering');
+  };
+
+  const handleAdvanceCard = () => {
+    if (revealStep === 'back') {
+      startSilhouetteReveal();
+      return;
+    }
+    if (revealStep === 'flipping' || revealStep === 'silhouette_charging') {
+      triggerClimaxFlashAndReveal();
+      return;
+    }
+    if (revealStep === 'climax_flash') return;
+
+    if (cardMotion === 'exiting') {
+      commitAdvanceToNext();
+      return;
+    }
+
+    clearRevealTimers();
+    setCardMotion('exiting');
+    transitionTimerRef.current = window.setTimeout(() => {
+      commitAdvanceToNext();
+    }, revealTimings.cardExitMs);
   };
 
   const handleOpenAnother = async () => {
@@ -302,10 +405,12 @@ function PackOpeningModalContent() {
   };
 
   const isCardFlipped = revealStep !== 'back';
+  const isFlipping = revealStep === 'flipping';
   const isCharging = revealStep === 'silhouette_charging';
   const isClimax = revealStep === 'climax_flash';
   const isClimaxOrRevealed = isClimax || revealStep === 'revealed';
   const isRevealed = revealStep === 'revealed';
+  const showCanvas = phase === 'revealing' && Boolean(currentCard) && (isCharging || isClimaxOrRevealed);
   const showLetterbox =
     phase === 'revealing' &&
     (isAbsol ||
@@ -314,8 +419,10 @@ function PackOpeningModalContent() {
       currentCard?.grade !== null) &&
     isCardFlipped;
 
-  const chargeStyle = {
-    '--charge-ms': `${chargeDurationMs}ms`,
+  const timingStyle = {
+    '--charge-ms': `${revealTimings.chargeMs}ms`,
+    '--climax-ms': `${revealTimings.climaxPeakMs}ms`,
+    '--tear-ms': `${containerTimings.tearBurstMs}ms`,
   } as CSSProperties;
 
   return (
@@ -323,15 +430,8 @@ function PackOpeningModalContent() {
       role="dialog"
       aria-modal="true"
       aria-label={openingSession.title}
-      className={`game-arena-bg fixed inset-0 z-50 flex flex-col backdrop-blur-lg ${
-        isClimax
-          ? isAbsol
-            ? 'animate-camera-shake-heavy'
-            : 'animate-camera-shake'
-          : isTearing && isMysteryBox
-            ? 'animate-camera-shake'
-            : ''
-      }`}
+      style={timingStyle}
+      className="game-arena-bg fixed inset-0 z-50 flex flex-col bg-slate-950/95"
     >
       {/* Widescreen Cinematic Letterbox Bars for Absol / Ultra / Secret / Slab cutscenes */}
       {showLetterbox ? (
@@ -347,14 +447,16 @@ function PackOpeningModalContent() {
         </>
       ) : null}
 
-      {/* Fullscreen 60fps 3D Canvas VFX Engine (Particles, Fractal Lightning, Blood Moon, Triple Night Slash) */}
-      {phase === 'revealing' && currentCard && isCardFlipped ? (
+      {/* Persistent Fullscreen Delta-Time 3D Canvas VFX Engine (never remounted across stages!) */}
+      {showCanvas && currentCard ? (
         <CinematicCanvasVfx
-          key={`canvas-${currentCard.instanceId}-${revealStep}`}
+          key={`canvas-${currentCard.instanceId}`}
           mode={isAbsol ? 'absol' : 'elemental'}
           element={elementTheme.key}
           rarity={currentCard.grade ? 'secret_rare' : currentCard.snapshot.rarityTier}
           stage={isCharging ? 'charging' : isClimax ? 'climax' : 'revealed'}
+          chargeDurationMs={revealTimings.chargeMs}
+          climaxDecayMs={revealTimings.climaxDecayMs}
         />
       ) : null}
 
@@ -364,13 +466,14 @@ function PackOpeningModalContent() {
           aria-hidden="true"
           className="pointer-events-none fixed inset-x-0 top-14 z-40 flex justify-center px-4 sm:top-16"
         >
-          <p className="animate-cutscene-title font-game text-center text-sm font-bold tracking-[0.35em] text-rose-100 uppercase drop-shadow-[0_0_24px_rgba(244,63,94,0.95)] sm:text-lg">
+          <p className="animate-cutscene-title font-game text-center text-sm font-bold tracking-[0.3em] text-rose-100 uppercase sm:text-lg">
             {isAbsol ? 'ECLIPSE LUNAR — TAJO UMBRÍO' : 'ENERGÍA MÍTICA DETECTADA'}
           </p>
         </div>
       ) : null}
+
       {/* Top Arena Header */}
-      <div className="flex items-center justify-between border-b border-white/10 bg-slate-950/70 px-4 py-3">
+      <div className="relative z-30 flex items-center justify-between border-b border-white/10 bg-slate-950/80 px-4 py-3">
         <div className="flex min-w-0 items-center gap-2">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 text-amber-300 ring-1 ring-amber-400/40">
             <Sparkles className="h-4 w-4" />
@@ -394,7 +497,12 @@ function PackOpeningModalContent() {
 
       {/* PHASE 1: PROGRESSIVE PHYSICAL PACK TEAR / 3D HINGED MYSTERY CHEST */}
       {phase === 'sealed' ? (
-        <div className="relative flex flex-1 flex-col items-center justify-center gap-5 overflow-hidden p-6 text-center">
+        <div
+          ref={sealedStageRef}
+          className={`animate-phase-enter relative flex flex-1 flex-col items-center justify-center gap-5 overflow-hidden p-6 text-center ${
+            isTearing && isMysteryBox ? 'animate-camera-shake' : ''
+          }`}
+        >
           {isTearing && isMysteryBox ? (
             <CinematicCanvasVfx
               key="mystery-box-burst"
@@ -402,23 +510,19 @@ function PackOpeningModalContent() {
               element={openingSession.tier?.id === 'mythic' ? 'psychic' : 'dragon'}
               rarity="secret_rare"
               stage="climax"
+              climaxDecayMs={containerTimings.tearBurstMs}
             />
           ) : isTearing ? (
             <div className="animate-screen-flash pointer-events-none fixed inset-0 z-30 bg-[radial-gradient(circle_at_50%_42%,#ffffff_0%,rgba(253,224,71,0.72)_40%,transparent_75%)]" />
           ) : null}
 
-          <p className="relative z-20 rounded-full bg-white/10 px-4 py-1 text-xs font-extrabold text-amber-200 ring-1 ring-amber-300/35">
+          <p
+            ref={ripStatusTextRef}
+            className="relative z-20 rounded-full bg-white/10 px-4 py-1 text-xs font-extrabold text-amber-200 ring-1 ring-amber-300/35"
+          >
             {isMysteryBox
-              ? ripProgress === 0
-                ? '🎁 Arrastrá sobre el cofre o tocá el botón para abrirlo en 3D'
-                : ripProgress < 100
-                  ? `Destrabando cofre 3D... ${ripProgress}%`
-                  : '✨ ¡Cofre abierto! ¡Mirá el botín!'
-              : ripProgress === 0
-                ? '✂️ Arrastrá de izquierda a derecha sobre el sobre para rasgarlo'
-                : ripProgress < 100
-                  ? `Rasgando sobre... ${ripProgress}% (¡seguí arrastrando!)`
-                  : '✨ ¡Sobre abierto!'}
+              ? '🎁 Arrastrá sobre el cofre o tocá el botón para abrirlo en 3D'
+              : '✂️ Arrastrá de izquierda a derecha sobre el sobre para rasgarlo'}
           </p>
 
           <div
@@ -428,7 +532,7 @@ function PackOpeningModalContent() {
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
             className={`relative z-20 cursor-grab touch-none select-none active:cursor-grabbing ${
-              !isMysteryBox && ripProgress === 0 && !isTearing ? 'animate-float-pack' : ''
+              !isMysteryBox && ripStage === 'idle' && !isTearing ? 'animate-float-pack' : ''
             }`}
           >
             {openingSession.kind === 'mystery_box' && openingSession.tier ? (
@@ -437,7 +541,7 @@ function PackOpeningModalContent() {
                 badge={openingSession.tier.badge}
                 accentFrom={openingSession.tier.accentFrom}
                 accentTo={openingSession.tier.accentTo}
-                ripProgress={ripProgress}
+                isActivelyUnlocking={ripStage === 'active'}
                 isOpening={isTearing}
                 size="lg"
               />
@@ -446,8 +550,8 @@ function PackOpeningModalContent() {
                 title={openingSession.title}
                 subtitle={`${cards.length} CARTAS`}
                 accentColor={openingSession.accentColor}
-                badgeText={ripProgress > 0 ? `RASGADO ${ripProgress}%` : 'DESLIZÁ ✂️'}
-                ripProgress={ripProgress}
+                badgeText={ripStage === 'idle' ? 'DESLIZÁ ✂️' : 'RASGANDO ✂️'}
+                isActivelyPeeling={ripStage === 'active'}
                 isTearing={isTearing}
                 size="lg"
               />
@@ -457,8 +561,9 @@ function PackOpeningModalContent() {
           <div className="w-full max-w-xs space-y-3">
             <div className="h-3 w-full overflow-hidden rounded-full border border-white/20 bg-slate-900/90 p-0.5">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-pink-400 transition-all duration-75"
-                style={{ width: `${Math.max(6, ripProgress)}%` }}
+                ref={ripBarFillRef}
+                className="h-full w-full origin-left rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-pink-400 will-change-transform"
+                style={{ transform: 'scaleX(0.06)' }}
               />
             </div>
 
@@ -480,9 +585,13 @@ function PackOpeningModalContent() {
         </div>
       ) : null}
 
-      {/* PHASE 2: BACK -> ELEMENTAL SILHOUETTE CHARGE -> CLIMAX BURST -> FULL REVEAL */}
+      {/* PHASE 2: BACK -> 3D FLIP -> ACCELERATING SILHOUETTE CHARGE -> CLIMAX -> FULL REVEAL */}
       {phase === 'revealing' && currentCard ? (
-        <div className="flex flex-1 flex-col items-center justify-between gap-4 overflow-x-hidden overflow-y-auto px-4 py-5">
+        <div
+          className={`animate-phase-enter relative z-10 flex flex-1 flex-col items-center justify-between gap-4 overflow-x-hidden overflow-y-auto px-4 py-5 ${
+            isClimax ? (isAbsol ? 'animate-camera-shake-heavy' : 'animate-camera-shake') : ''
+          }`}
+        >
           {/* Progress & Quick Skip */}
           <div className="flex w-full max-w-md items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
@@ -492,7 +601,7 @@ function PackOpeningModalContent() {
               <span className="text-xs font-bold text-slate-300">
                 {isRevealed
                   ? '¡Atrapada!'
-                  : isCharging || revealStep === 'climax_flash'
+                  : isFlipping || isCharging || isClimax
                     ? '¿Quién es ese Pokémon...?'
                     : 'Tocá la carta para revelarla'}
               </span>
@@ -548,9 +657,8 @@ function PackOpeningModalContent() {
               ) : null}
             </div>
 
-            {/* Stage with Back Rays + Elemental/Absol Charging FX + Card + Foreground Climax Burst */}
+            {/* Stage with Lightweight Overlays + Smoothly Dealt 3D Card */}
             <div className="relative flex items-center justify-center">
-              {/* Absol Eclipse OR Standard Elemental buildup while charging */}
               {isCharging ? (
                 isAbsol ? (
                   <AbsolRevealCinematic
@@ -566,7 +674,6 @@ function PackOpeningModalContent() {
                 )
               ) : null}
 
-              {/* Persistent celestial rays behind card once revealed */}
               {isRevealed ? (
                 isAbsol ? (
                   <AbsolRevealCinematic
@@ -588,7 +695,7 @@ function PackOpeningModalContent() {
                 <div
                   key={idx}
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-2xl border border-indigo-400/30 bg-indigo-950/90 shadow-lg"
+                  className="pointer-events-none absolute inset-0 rounded-2xl border border-indigo-400/30 bg-indigo-950/90 shadow-lg transition-transform duration-300"
                   style={{
                     transform: `translate(${(idx + 1) * 6}px, ${(idx + 1) * 5}px) rotate(${(idx + 1) * 1.4}deg)`,
                     zIndex: 1,
@@ -596,11 +703,17 @@ function PackOpeningModalContent() {
                 />
               ))}
 
-              {/* 3D Flip + Escalating Shake / Evolution Tease / Majestic Emergence */}
+              {/* 3D Flip + Continuous Pose Handoff (Deal In -> Flip -> Charge -> Swell -> Emerge -> Exit) */}
               <div
                 key={currentCard.instanceId}
-                className={`flip-scene relative z-10 w-64 sm:w-72 ${
+                className={`flip-scene relative z-10 w-64 will-change-transform sm:w-72 ${
                   currentCard.grade ? 'mb-14' : ''
+                } ${
+                  cardMotion === 'exiting'
+                    ? 'animate-card-exit'
+                    : cardMotion === 'entering'
+                      ? 'animate-card-deal-in'
+                      : ''
                 }`}
               >
                 <div className={`flip-card ${isCardFlipped ? 'is-flipped' : ''}`}>
@@ -634,7 +747,7 @@ function PackOpeningModalContent() {
                     ) : null}
                   </div>
 
-                  {/* BACK OF FLIP (180deg) = Teasing Elemental Silhouette -> Whiteout -> Full Color */}
+                  {/* BACK OF FLIP (180deg) = Silhouette -> Accelerating Charge -> Swell -> Full Reveal */}
                   <div
                     aria-hidden={!isCardFlipped}
                     className={`flip-face flip-face-back absolute inset-0 ${
@@ -642,42 +755,49 @@ function PackOpeningModalContent() {
                     }`}
                   >
                     <div
-                      style={chargeStyle}
-                      onClick={isCharging ? triggerClimaxFlashAndReveal : undefined}
-                      className={`relative rounded-2xl ${
-                        isCharging
-                          ? `card-silhouette-base animate-card-shake cursor-pointer ${
-                              isEpicReveal ? 'evolution-tease-epic' : 'evolution-tease-normal'
-                            } ${
-                              isAbsol
-                                ? 'ring-4 ring-rose-400 shadow-[0_0_75px_rgba(244,63,94,0.95)]'
-                                : elementTheme.ringClass
-                            }`
-                          : revealStep === 'climax_flash'
-                            ? 'card-silhouette-base scale-115 brightness-200'
-                            : isRevealed
-                              ? 'animate-heroic-3d-emerge'
-                              : ''
+                      style={timingStyle}
+                      onClick={
+                        isFlipping || isCharging ? triggerClimaxFlashAndReveal : undefined
+                      }
+                      className={`relative rounded-2xl will-change-transform ${
+                        isFlipping
+                          ? 'card-silhouette-base cursor-pointer'
+                          : isCharging
+                            ? `card-silhouette-base animate-card-shake cursor-pointer ${
+                                isEpicReveal ? 'evolution-tease-epic' : 'evolution-tease-normal'
+                              } ${
+                                isAbsol
+                                  ? 'ring-4 ring-rose-400 shadow-[0_0_64px_rgba(244,63,94,0.85)]'
+                                  : elementTheme.ringClass
+                              }`
+                            : isClimax
+                              ? 'card-silhouette-base animate-climax-swell'
+                              : isRevealed
+                                ? isAbsol
+                                  ? 'animate-absol-emerge'
+                                  : 'animate-heroic-3d-emerge'
+                                : ''
                       }`}
                     >
                       <PokemonCardView
                         card={currentCard}
                         size="lg"
+                        eager
                         interactive={isRevealed}
                         showMetaFooter={false}
                         onClick={isRevealed ? handleAdvanceCard : undefined}
                       />
 
-                      {/* Chromatic transformation color wash + mystery "?" during suspense */}
+                      {/* GPU-composited chromatic aura wash + mystery "?" during suspense */}
                       {isCharging ? (
                         <>
                           <div
-                            style={chargeStyle}
+                            style={timingStyle}
                             className="animate-prism-wash pointer-events-none absolute inset-0 z-20 rounded-xl"
                           />
                           {!isAbsol ? (
                             <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center rounded-xl">
-                              <span className="font-game text-7xl font-bold text-white/95 drop-shadow-[0_0_28px_rgba(253,224,71,1)]">
+                              <span className="font-game text-7xl font-bold text-white/95">
                                 ?
                               </span>
                               <span className="mt-2 rounded-full bg-black/70 px-3 py-0.5 text-[10px] font-black tracking-widest text-amber-200 uppercase">
@@ -692,7 +812,7 @@ function PackOpeningModalContent() {
                 </div>
               </div>
 
-              {/* FOREGROUND CLIMAX WHITEOUT + ABSOL NIGHT SLASH / ELEMENTAL EXPLOSION */}
+              {/* FOREGROUND LIGHTWEIGHT CLIMAX ACCENT */}
               {isClimaxOrRevealed ? (
                 isAbsol ? (
                   <AbsolRevealCinematic
@@ -729,7 +849,7 @@ function PackOpeningModalContent() {
                     {computeOwnedCardValueUsd(currentCard).toFixed(2)} USD
                   </p>
                 </div>
-              ) : isCharging ? (
+              ) : isCharging || isFlipping ? (
                 <p className="font-game animate-pulse text-base font-bold text-amber-200">
                   ¡Ahí viene...!
                 </p>
@@ -741,12 +861,12 @@ function PackOpeningModalContent() {
           <div className="w-full max-w-xs space-y-2 pt-2">
             <button
               type="button"
-              disabled={revealStep === 'climax_flash'}
+              disabled={isClimax}
               onClick={handleAdvanceCard}
               className={`game-btn font-game flex w-full items-center justify-center gap-2 rounded-2xl px-6 py-3.5 text-base font-bold shadow-xl disabled:opacity-70 ${
                 isRevealed
                   ? 'border-indigo-700 bg-gradient-to-b from-indigo-400 to-violet-600 text-white'
-                  : isCharging
+                  : isFlipping || isCharging
                     ? 'border-pink-700 bg-gradient-to-b from-pink-400 to-fuchsia-600 text-white'
                     : 'border-amber-600 bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950'
               }`}
@@ -756,7 +876,7 @@ function PackOpeningModalContent() {
                   <RotateCw className="h-5 w-5" />
                   ¡Dar vuelta la carta!
                 </>
-              ) : isCharging || revealStep === 'climax_flash' ? (
+              ) : isFlipping || isCharging || isClimax ? (
                 <>
                   <Sparkles className="h-5 w-5" />
                   ¡Revelar ahora!
@@ -781,7 +901,7 @@ function PackOpeningModalContent() {
 
       {/* PHASE 3: SUMMARY SHOWCASE */}
       {phase === 'summary' ? (
-        <div className="flex flex-1 flex-col overflow-y-auto p-4 sm:p-6">
+        <div className="animate-phase-enter flex flex-1 flex-col overflow-y-auto p-4 sm:p-6">
           <div className="mx-auto w-full max-w-5xl space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border-2 border-amber-400/40 bg-gradient-to-r from-indigo-950 via-slate-900 to-fuchsia-950 p-5 shadow-2xl">
               <div>
@@ -841,6 +961,7 @@ function PackOpeningModalContent() {
                 <PokemonCardView
                   key={card.instanceId}
                   card={card}
+                  eager
                   onClick={() => setSelectedCard(card)}
                 />
               ))}

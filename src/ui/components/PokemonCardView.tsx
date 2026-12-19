@@ -8,12 +8,14 @@ import {
 } from '@domain/models/card';
 import type { CardCondition, CardDefect, OwnedCard } from '@domain/models/collection';
 import { computeOwnedCardValueUsd } from '@domain/services/valuationEngine';
+import { resolveCardImageSrc } from '../animation/imagePreloader';
 
 interface PokemonCardViewProps {
   readonly card: OwnedCard;
   readonly interactive?: boolean;
   readonly showMetaFooter?: boolean;
   readonly highlightDefects?: boolean;
+  readonly eager?: boolean;
   readonly size?: 'sm' | 'md' | 'lg';
   readonly onClick?: () => void;
 }
@@ -47,13 +49,6 @@ const RARITY_BADGE_STYLES: Record<RarityTier, string> = {
   ultra_rare: 'bg-gradient-to-r from-fuchsia-600 to-pink-500 text-white',
   secret_rare: 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-slate-950 font-bold',
 };
-
-function resolveCardImageSrc(url: string): string {
-  if (!url.startsWith('/cards/')) return url;
-  const base = import.meta.env.BASE_URL || '/';
-  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
-  return `${normalizedBase}${url.slice(1)}`;
-}
 
 function FallbackArtwork({ snapshot }: { snapshot: CardDefinition }) {
   const mainType = snapshot.types[0] ?? 'Incolora';
@@ -227,6 +222,7 @@ export function PokemonCardView({
   interactive = true,
   showMetaFooter = true,
   highlightDefects = false,
+  eager = false,
   size = 'md',
   onClick,
 }: PokemonCardViewProps) {
@@ -306,7 +302,8 @@ export function PokemonCardView({
           <img
             src={resolveCardImageSrc(card.snapshot.imageUrl)}
             alt={card.snapshot.name}
-            loading="lazy"
+            loading={eager ? 'eager' : 'lazy'}
+            decoding="async"
             draggable={false}
             onError={() => setImgFailed(true)}
             className="h-full w-full object-cover select-none"

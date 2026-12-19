@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   AlertTriangle,
   Award,
@@ -23,6 +23,8 @@ import { CardBackSvg } from './CardBackSvg';
 import { CardZoomModal } from './CardZoomModal';
 import { CinematicCanvasVfx } from './CinematicCanvasVfx';
 import { PokemonCardView } from './PokemonCardView';
+import { getRevealTimings } from '../animation/choreography';
+import { preloadCardImages } from '../animation/imagePreloader';
 
 export function CardDetailModal() {
   const {
@@ -61,18 +63,21 @@ export function CardDetailModal() {
   const { snapshot, grade } = selectedCard;
   const defects = selectedCard.condition?.defects ?? [];
   const isAbsol = isAbsolCard(snapshot.name);
+  const absolTimings = getRevealTimings('absol');
 
   const startAbsolReplay = () => {
     clearReplayTimers();
+    if (state) sound.warmUp(state.profile.soundEnabled);
+    preloadCardImages([snapshot.imageUrl]);
     setAbsolReplayStage('charging');
     if (state) sound.playAbsolEclipseCharge(state.profile.soundEnabled);
     const t1 = window.setTimeout(() => {
       setAbsolReplayStage('climax');
       if (state) sound.playAbsolEclipseBurst(state.profile.soundEnabled);
-    }, 3450);
+    }, absolTimings.chargeMs);
     const t2 = window.setTimeout(() => {
       setAbsolReplayStage('revealed');
-    }, 4170);
+    }, absolTimings.chargeMs + absolTimings.climaxPeakMs);
     replayTimersRef.current = [t1, t2];
   };
   const totalValueUsd = computeOwnedCardValueUsd(selectedCard);
@@ -400,9 +405,13 @@ export function CardDetailModal() {
           aria-modal="true"
           aria-label="Entrada especial de Absol"
           onClick={(e) => e.stopPropagation()}
-          className={`fixed inset-0 z-[65] flex flex-col items-center justify-center overflow-hidden bg-slate-950/95 p-6 backdrop-blur-lg ${
-            absolReplayStage === 'climax' ? 'animate-camera-shake-heavy' : ''
-          }`}
+          style={
+            {
+              '--charge-ms': `${absolTimings.chargeMs}ms`,
+              '--climax-ms': `${absolTimings.climaxPeakMs}ms`,
+            } as CSSProperties
+          }
+          className="animate-phase-enter fixed inset-0 z-[65] flex flex-col items-center justify-center overflow-hidden bg-slate-950/96 p-6"
         >
           <div
             aria-hidden="true"
@@ -414,11 +423,13 @@ export function CardDetailModal() {
           />
 
           <CinematicCanvasVfx
-            key={`replay-canvas-${absolReplayStage}`}
+            key={`replay-canvas-${selectedCard.instanceId}`}
             mode="absol"
             element="darkness"
             rarity="secret_rare"
             stage={absolReplayStage}
+            chargeDurationMs={absolTimings.chargeMs}
+            climaxDecayMs={absolTimings.climaxDecayMs}
           />
 
           <button
@@ -434,64 +445,71 @@ export function CardDetailModal() {
           </button>
 
           {absolReplayStage === 'charging' ? (
-            <p className="animate-cutscene-title font-game pointer-events-none fixed inset-x-0 top-14 z-40 text-center text-sm font-bold tracking-[0.35em] text-rose-100 uppercase drop-shadow-[0_0_24px_rgba(244,63,94,0.95)] sm:text-lg">
+            <p className="animate-cutscene-title font-game pointer-events-none fixed inset-x-0 top-14 z-40 text-center text-sm font-bold tracking-[0.35em] text-rose-100 uppercase sm:text-lg">
               ECLIPSE LUNAR — TAJO UMBRÍO
             </p>
           ) : null}
 
-          <div className="relative z-20 mb-4">
-            {absolReplayStage === 'revealed' ? (
-              <div className="animate-card-pop rounded-full border border-rose-300/70 bg-gradient-to-r from-slate-900 via-rose-600 to-violet-700 px-5 py-1.5 text-xs font-black text-white shadow-[0_0_32px_rgba(244,63,94,0.85)]">
-                🌙👑 ¡ABSOL APARECIÓ! — POKÉMON FAVORITO 👑🌙
-              </div>
-            ) : (
-              <div className="animate-pulse rounded-full border border-rose-300/70 bg-rose-950/85 px-4 py-1 text-xs font-black text-rose-100">
-                🌙✨ ¡PRESENCIA LEGENDARIA... UN ECLIPSE SE ACERCA! ✨🌙
-              </div>
-            )}
-          </div>
-
-          <div className="relative flex items-center justify-center">
-            {absolReplayStage === 'charging' ? (
-              <AbsolRevealCinematic stage="charging" />
-            ) : absolReplayStage === 'revealed' ? (
-              <AbsolRevealCinematic stage="revealed" />
-            ) : null}
-
-            <div
-              className={`relative z-10 w-64 sm:w-72 ${
-                absolReplayStage === 'charging'
-                  ? 'card-silhouette-base evolution-tease-epic animate-card-shake rounded-2xl ring-4 ring-rose-400 shadow-[0_0_75px_rgba(244,63,94,0.95)]'
-                  : absolReplayStage === 'climax'
-                    ? 'card-silhouette-base scale-115 brightness-200'
-                    : 'animate-heroic-3d-emerge'
-              }`}
-            >
-              <PokemonCardView
-                card={selectedCard}
-                size="lg"
-                interactive={absolReplayStage === 'revealed'}
-                showMetaFooter={false}
-              />
+          <div
+            className={`relative z-20 flex flex-col items-center justify-center ${
+              absolReplayStage === 'climax' ? 'animate-camera-shake-heavy' : ''
+            }`}
+          >
+            <div className="relative z-20 mb-4">
+              {absolReplayStage === 'revealed' ? (
+                <div className="animate-card-pop rounded-full border border-rose-300/70 bg-gradient-to-r from-slate-900 via-rose-600 to-violet-700 px-5 py-1.5 text-xs font-black text-white shadow-[0_0_32px_rgba(244,63,94,0.85)]">
+                  🌙👑 ¡ABSOL APARECIÓ! — POKÉMON FAVORITO 👑🌙
+                </div>
+              ) : (
+                <div className="animate-pulse rounded-full border border-rose-300/70 bg-rose-950/85 px-4 py-1 text-xs font-black text-rose-100">
+                  🌙✨ ¡PRESENCIA LEGENDARIA... UN ECLIPSE SE ACERCA! ✨🌙
+                </div>
+              )}
             </div>
 
-            {absolReplayStage === 'climax' || absolReplayStage === 'revealed' ? (
-              <AbsolRevealCinematic stage="climax" />
+            <div className="relative flex items-center justify-center">
+              {absolReplayStage === 'charging' ? (
+                <AbsolRevealCinematic stage="charging" />
+              ) : absolReplayStage === 'revealed' ? (
+                <AbsolRevealCinematic stage="revealed" />
+              ) : null}
+
+              <div
+                className={`relative z-10 w-64 will-change-transform sm:w-72 ${
+                  absolReplayStage === 'charging'
+                    ? 'card-silhouette-base evolution-tease-epic animate-card-shake rounded-2xl ring-4 ring-rose-400 shadow-[0_0_64px_rgba(244,63,94,0.85)]'
+                    : absolReplayStage === 'climax'
+                      ? 'card-silhouette-base animate-climax-swell rounded-2xl'
+                      : 'animate-absol-emerge'
+                }`}
+              >
+                <PokemonCardView
+                  card={selectedCard}
+                  size="lg"
+                  eager
+                  interactive={absolReplayStage === 'revealed'}
+                  showMetaFooter={false}
+                />
+              </div>
+
+              {absolReplayStage === 'climax' || absolReplayStage === 'revealed' ? (
+                <AbsolRevealCinematic stage="climax" />
+              ) : null}
+            </div>
+
+            {absolReplayStage === 'revealed' ? (
+              <button
+                type="button"
+                onClick={() => {
+                  clearReplayTimers();
+                  setAbsolReplayStage('idle');
+                }}
+                className="game-btn font-game relative z-50 mt-6 rounded-2xl border-rose-900 bg-gradient-to-b from-rose-500 to-violet-700 px-6 py-2.5 text-sm font-bold text-white"
+              >
+                Volver a la carta
+              </button>
             ) : null}
           </div>
-
-          {absolReplayStage === 'revealed' ? (
-            <button
-              type="button"
-              onClick={() => {
-                clearReplayTimers();
-                setAbsolReplayStage('idle');
-              }}
-              className="game-btn font-game relative z-50 mt-6 rounded-2xl border-rose-900 bg-gradient-to-b from-rose-500 to-violet-700 px-6 py-2.5 text-sm font-bold text-white"
-            >
-              Volver a la carta
-            </button>
-          ) : null}
         </div>
       ) : null}
     </>

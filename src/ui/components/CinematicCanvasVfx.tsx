@@ -1,12 +1,25 @@
 import { useEffect, useRef } from 'react';
 import type { RarityTier } from '@domain/models/card';
 import type { ElementKey } from './ElementalRevealFx';
+import {
+  advanceSimulationClock,
+  easeInAnticipate,
+  easeOutSmooth,
+} from '../animation/choreography';
+import {
+  colorWithAlpha,
+  getParticleSprite,
+  getSoftGlowSprite,
+  type ParticleShape,
+} from '../animation/canvasSprites';
 
 export interface CinematicCanvasVfxProps {
   readonly mode: 'elemental' | 'absol';
   readonly element: ElementKey;
   readonly rarity: RarityTier;
   readonly stage: 'charging' | 'climax' | 'revealed';
+  readonly chargeDurationMs?: number;
+  readonly climaxDecayMs?: number;
 }
 
 interface Particle3D {
@@ -19,18 +32,19 @@ interface Particle3D {
   size: number;
   angle: number;
   vAngle: number;
-  life: number;
-  maxLife: number;
+  lifeSec: number;
+  maxLifeSec: number;
   color: string;
   secondary: string;
-  kind: 'ember' | 'bubble' | 'spark' | 'leaf' | 'orb' | 'feather' | 'crescent' | 'shard';
+  kind: ParticleShape;
+  isBurst: boolean;
 }
 
 interface ElementPalette {
   readonly primary: string;
   readonly secondary: string;
   readonly glow: string;
-  readonly particleKind: Particle3D['kind'];
+  readonly particleKind: ParticleShape;
 }
 
 const ELEMENT_PALETTES: Record<ElementKey, ElementPalette> = {
@@ -46,37 +60,61 @@ const ELEMENT_PALETTES: Record<ElementKey, ElementPalette> = {
   cosmic: { primary: '#818cf8', secondary: '#fef08a', glow: '#ec4899', particleKind: 'spark' },
 };
 
-function drawFractalBolt(
-  ctx: CanvasRenderingContext2D,
+const MAX_DPR = 1.5;
+
+function collectFractalSegments(
+  segments: number[],
   x1: number,
   y1: number,
   x2: number,
   y2: number,
   displace: number,
   depth: number,
-  color: string,
-  width: number,
 ): void {
-  if (depth <= 0 || displace < 4) {
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.stroke();
+  if (depth <= 0 || displace < 5) {
+    segments.push(x1, y1, x2, y2);
     return;
   }
   const midX = (x1 + x2) * 0.5 + (Math.random() - 0.5) * displace;
   const midY = (y1 + y2) * 0.5 + (Math.random() - 0.5) * displace;
-  drawFractalBolt(ctx, x1, y1, midX, midY, displace * 0.55, depth - 1, color, width);
-  drawFractalBolt(ctx, midX, midY, x2, y2, displace * 0.55, depth - 1, color, width);
+  collectFractalSegments(segments, x1, y1, midX, midY, displace * 0.55, depth - 1);
+  collectFractalSegments(segments, midX, midY, x2, y2, displace * 0.55, depth - 1);
 
-  // Occasional crackling branch fork
-  if (depth >= 2 && Math.random() < 0.38) {
-    const branchX = midX + (Math.random() - 0.5) * displace * 1.4;
-    const branchY = midY + (Math.random() - 0.5) * displace * 1.4;
-    drawFractalBolt(ctx, midX, midY, branchX, branchY, displace * 0.4, depth - 2, color, width * 0.55);
+  if (depth >= 2 && Math.random() < 0.32) {
+    const branchX = midX + (Math.random() - 0.5) * displace * 1.3;
+    const branchY = midY + (Math.random() - 0.5) * displace * 1.3;
+    collectFractalSegments(segments, midX, midY, branchX, branchY, displace * 0.4, depth - 2);
   }
+}
+
+function drawBatchedFractalBolt(
+  ctx: CanvasRenderingContext2D,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  outerColor: string,
+  coreColor: string,
+): void {
+  const segments: number[] = [];
+  collectFractalSegments(segments, x1, y1, x2, y2, 68, 4);
+  if (segments.length === 0) return;
+
+  ctx.beginPath();
+  for (let i = 0; i < segments.length; i += 4) {
+    ctx.moveTo(segments[i], segments[i + 1]);
+    ctx.lineTo(segments[i + 2], segments[i + 3]);
+  }
+
+  // Two-pass additive glow avoids CPU Gaussian blur while staying luminous.
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = colorWithAlpha(outerColor, 0.38);
+  ctx.lineWidth = 7.5;
+  ctx.stroke();
+
+  ctx.strokeStyle = coreColor;
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
 }
 
 function drawCrescentSlash(
@@ -85,48 +123,56 @@ function drawCrescentSlash(
   cy: number,
   length: number,
   angle: number,
-  progress: number,
+  rawProgress: number,
   accentColor: string,
 ): void {
-  if (progress <= 0 || progress >= 1) return;
-  const alpha = progress < 0.25 ? progress / 0.25 : 1 - (progress - 0.25) / 0.75;
-  const stretch = Math.min(1.2, progress * 3.4);
+  if (rawProgress <= 0 || rawProgress >= 1) return;
+  const progress = easeOutSmooth(rawProgress);
+  const alpha = rawProgress < 0.22 ? rawProgress / 0.22 : 1 - (rawProgress - 0.22) / 0.78;
+  const stretch = Math.min(1.18, 0.35 + progress * 0.85);
 
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(angle);
-  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
   ctx.globalCompositeOperation = 'lighter';
 
   const half = length * 0.5 * stretch;
-  const curve = 48 * (1 - progress * 0.35);
+  const curve = 48 * (1 - progress * 0.32);
 
-  // Outer crimson/violet plasma trail
+  // Soft wide outer plasma halo
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha * 0.36));
+  ctx.beginPath();
+  ctx.moveTo(-half * 1.04, 0);
+  ctx.quadraticCurveTo(0, -curve * 1.95, half * 1.04, 0);
+  ctx.quadraticCurveTo(0, -curve * 0.05, -half * 1.04, 0);
+  ctx.closePath();
+  ctx.fillStyle = accentColor;
+  ctx.fill();
+
+  // Mid plasma blade
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha * 0.86));
   ctx.beginPath();
   ctx.moveTo(-half, 0);
   ctx.quadraticCurveTo(0, -curve * 1.45, half, 0);
   ctx.quadraticCurveTo(0, -curve * 0.25, -half, 0);
   ctx.closePath();
   ctx.fillStyle = accentColor;
-  ctx.shadowColor = accentColor;
-  ctx.shadowBlur = 34;
   ctx.fill();
 
-  // Razor-sharp pure white inner crescent core
+  // Razor-sharp white crescent core
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
   ctx.beginPath();
   ctx.moveTo(-half * 0.92, 0);
   ctx.quadraticCurveTo(0, -curve * 0.9, half * 0.92, 0);
   ctx.quadraticCurveTo(0, -curve * 0.45, -half * 0.92, 0);
   ctx.closePath();
   ctx.fillStyle = '#ffffff';
-  ctx.shadowColor = '#ffffff';
-  ctx.shadowBlur = 18;
   ctx.fill();
 
   ctx.restore();
 }
 
-function drawParticleShape(
+function drawParticleSprite(
   ctx: CanvasRenderingContext2D,
   p: Particle3D,
   sx: number,
@@ -134,92 +180,15 @@ function drawParticleShape(
   radius: number,
   alpha: number,
 ): void {
+  const sprite = getParticleSprite(p.kind, p.color);
+  const drawSize = radius * 4.4;
   ctx.save();
   ctx.translate(sx, sy);
-  ctx.rotate(p.angle);
-  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-
-  if (p.kind === 'feather') {
-    ctx.fillStyle = p.color;
-    ctx.shadowColor = p.secondary;
-    ctx.shadowBlur = 14;
-    ctx.beginPath();
-    ctx.moveTo(0, -radius * 2.4);
-    ctx.quadraticCurveTo(radius * 1.05, -radius * 0.4, radius * 0.5, radius * 1.6);
-    ctx.lineTo(0, radius * 2.4);
-    ctx.lineTo(-radius * 0.5, radius * 1.6);
-    ctx.quadraticCurveTo(-radius * 1.05, -radius * 0.4, 0, -radius * 2.4);
-    ctx.closePath();
-    ctx.fill();
-  } else if (p.kind === 'crescent') {
-    ctx.fillStyle = p.color;
-    ctx.shadowColor = p.secondary;
-    ctx.shadowBlur = 16;
-    ctx.beginPath();
-    ctx.arc(0, 0, radius * 1.4, 0.35, Math.PI * 1.65);
-    ctx.arc(radius * 0.48, 0, radius * 1.15, Math.PI * 1.65, 0.35, true);
-    ctx.closePath();
-    ctx.fill();
-  } else if (p.kind === 'bubble') {
-    ctx.strokeStyle = p.secondary;
-    ctx.lineWidth = Math.max(1.2, radius * 0.16);
-    ctx.fillStyle = `${p.color}44`;
-    ctx.beginPath();
-    ctx.arc(0, 0, radius * 1.15, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(-radius * 0.35, -radius * 0.35, radius * 0.28, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (p.kind === 'leaf') {
-    ctx.fillStyle = p.color;
-    ctx.shadowColor = p.secondary;
-    ctx.shadowBlur = 10;
-    ctx.beginPath();
-    ctx.moveTo(0, -radius * 1.8);
-    ctx.quadraticCurveTo(radius * 1.4, 0, 0, radius * 1.8);
-    ctx.quadraticCurveTo(-radius * 1.4, 0, 0, -radius * 1.8);
-    ctx.fill();
-  } else if (p.kind === 'shard') {
-    ctx.fillStyle = p.color;
-    ctx.shadowColor = p.secondary;
-    ctx.shadowBlur = 12;
-    ctx.beginPath();
-    ctx.moveTo(0, -radius * 1.8);
-    ctx.lineTo(radius * 1.1, 0);
-    ctx.lineTo(0, radius * 1.4);
-    ctx.lineTo(-radius * 0.9, 0);
-    ctx.closePath();
-    ctx.fill();
-  } else if (p.kind === 'spark') {
-    ctx.fillStyle = p.secondary;
-    ctx.shadowColor = p.color;
-    ctx.shadowBlur = 16;
-    ctx.beginPath();
-    ctx.moveTo(0, -radius * 2.2);
-    ctx.lineTo(radius * 0.42, -radius * 0.42);
-    ctx.lineTo(radius * 2.2, 0);
-    ctx.lineTo(radius * 0.42, radius * 0.42);
-    ctx.lineTo(0, radius * 2.2);
-    ctx.lineTo(-radius * 0.42, radius * 0.42);
-    ctx.lineTo(-radius * 2.2, 0);
-    ctx.lineTo(-radius * 0.42, -radius * 0.42);
-    ctx.closePath();
-    ctx.fill();
-  } else {
-    // Glowing volumetric ember / energy orb
-    const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, radius * 1.8);
-    grad.addColorStop(0, '#ffffff');
-    grad.addColorStop(0.35, p.secondary);
-    grad.addColorStop(0.7, p.color);
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(0, 0, radius * 1.8, 0, Math.PI * 2);
-    ctx.fill();
+  if (p.kind !== 'orb' && p.kind !== 'ember' && p.kind !== 'bubble') {
+    ctx.rotate(p.angle);
   }
-
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  ctx.drawImage(sprite, -drawSize * 0.5, -drawSize * 0.5, drawSize, drawSize);
   ctx.restore();
 }
 
@@ -228,13 +197,22 @@ export function CinematicCanvasVfx({
   element,
   rarity,
   stage,
+  chargeDurationMs = 2400,
+  climaxDecayMs = 900,
 }: CinematicCanvasVfxProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const stageRef = useRef(stage);
+  const chargeDurationSecRef = useRef(Math.max(0.4, chargeDurationMs / 1000));
+  const climaxDecaySecRef = useRef(Math.max(0.5, climaxDecayMs / 1000));
+
+  stageRef.current = stage;
+  chargeDurationSecRef.current = Math.max(0.4, chargeDurationMs / 1000);
+  climaxDecaySecRef.current = Math.max(0.5, climaxDecayMs / 1000);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) return;
 
     const palette = ELEMENT_PALETTES[element];
@@ -243,13 +221,20 @@ export function CinematicCanvasVfx({
       rarity === 'secret_rare' ||
       rarity === 'ultra_rare' ||
       rarity === 'holo_rare';
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     let width = window.innerWidth;
     let height = window.innerHeight;
+    let isCompactScreen = width < 640;
+
     const resize = () => {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1);
       width = window.innerWidth;
       height = window.innerHeight;
+      isCompactScreen = width < 640;
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       canvas.style.width = `${width}px`;
@@ -259,12 +244,13 @@ export function CinematicCanvasVfx({
     resize();
     window.addEventListener('resize', resize);
 
-    const particles: Particle3D[] = [];
+    const densityScale = prefersReducedMotion ? 0.35 : isCompactScreen ? 0.7 : 1;
+
     const spawnParticle = (burst: boolean): Particle3D => {
       const theta = Math.random() * Math.PI * 2;
       if (burst) {
-        const speed = (mode === 'absol' ? 11 : isHighRarity ? 9.5 : 7.5) * (0.45 + Math.random());
-        const kind: Particle3D['kind'] =
+        const speed = (mode === 'absol' ? 540 : isHighRarity ? 460 : 360) * (0.42 + Math.random() * 0.9);
+        const kind: ParticleShape =
           mode === 'absol'
             ? Math.random() < 0.45
               ? 'feather'
@@ -275,26 +261,26 @@ export function CinematicCanvasVfx({
               ? palette.particleKind
               : 'spark';
         return {
-          x: (Math.random() - 0.5) * 40,
-          y: (Math.random() - 0.5) * 40,
+          x: (Math.random() - 0.5) * 34,
+          y: (Math.random() - 0.5) * 34,
           z: 0.9 + Math.random() * 1.4,
           vx: Math.cos(theta) * speed,
           vy: Math.sin(theta) * speed,
-          vz: -0.025 - Math.random() * 0.035,
-          size: 5 + Math.random() * 8,
+          vz: -1.1 - Math.random() * 1.4,
+          size: 4.5 + Math.random() * 7.5,
           angle: Math.random() * Math.PI * 2,
-          vAngle: (Math.random() - 0.5) * 0.16,
-          life: 0,
-          maxLife: 55 + Math.random() * 45,
+          vAngle: (Math.random() - 0.5) * 7.5,
+          lifeSec: 0,
+          maxLifeSec: 0.95 + Math.random() * 0.75,
           color: mode === 'absol' ? (kind === 'feather' ? '#f8fafc' : '#fb7185') : palette.primary,
           secondary: mode === 'absol' ? '#f43f5e' : palette.secondary,
           kind,
+          isBurst: true,
         };
       }
 
-      // Charging / Ambient 3D vortex particles
-      const radius = 150 + Math.random() * 280;
-      const kind: Particle3D['kind'] =
+      const radius = 150 + Math.random() * 270;
+      const kind: ParticleShape =
         mode === 'absol'
           ? Math.random() < 0.6
             ? 'feather'
@@ -303,183 +289,242 @@ export function CinematicCanvasVfx({
       return {
         x: Math.cos(theta) * radius,
         y: Math.sin(theta) * radius,
-        z: 0.7 + Math.random() * 2.5,
-        vx: -Math.cos(theta) * (1.2 + Math.random() * 1.8),
+        z: 0.75 + Math.random() * 2.4,
+        vx: -Math.cos(theta) * (58 + Math.random() * 88),
         vy:
           element === 'fire' || element === 'water'
-            ? -2.2 - Math.random() * 2.4
-            : -Math.sin(theta) * (1.2 + Math.random() * 1.8),
-        vz: -0.018 - Math.random() * 0.02,
-        size: 3.5 + Math.random() * 6.5,
+            ? -100 - Math.random() * 115
+            : -Math.sin(theta) * (58 + Math.random() * 88),
+        vz: -0.85 - Math.random() * 0.95,
+        size: 3.4 + Math.random() * 6,
         angle: Math.random() * Math.PI * 2,
-        vAngle: (Math.random() - 0.5) * 0.09,
-        life: 0,
-        maxLife: 70 + Math.random() * 60,
+        vAngle: (Math.random() - 0.5) * 4.2,
+        lifeSec: Math.random() * 0.45,
+        maxLifeSec: 1.25 + Math.random() * 1.1,
         color: mode === 'absol' ? (kind === 'feather' ? '#f8fafc' : '#f43f5e') : palette.primary,
         secondary: mode === 'absol' ? '#e879f9' : palette.secondary,
         kind,
+        isBurst: false,
       };
     };
 
-    const initialCount =
-      stage === 'climax'
-        ? mode === 'absol'
-          ? 220
-          : isHighRarity
-            ? 170
-            : 110
-        : stage === 'charging'
-          ? mode === 'absol'
-            ? 120
-            : isHighRarity
-              ? 110
-              : 75
-          : mode === 'absol'
-            ? 65
-            : isHighRarity
-              ? 50
-              : 24;
+    const getTargetCount = (targetStage: CinematicCanvasVfxProps['stage']): number => {
+      if (targetStage === 'climax') {
+        const base = mode === 'absol' ? 165 : isHighRarity ? 130 : 88;
+        return Math.round(base * densityScale);
+      }
+      if (targetStage === 'charging') {
+        const base = mode === 'absol' ? 96 : isHighRarity ? 86 : 62;
+        return Math.round(base * densityScale);
+      }
+      const base = mode === 'absol' ? 52 : isHighRarity ? 40 : 22;
+      return Math.round(base * densityScale);
+    };
 
+    const particles: Particle3D[] = [];
+    let currentStage = stageRef.current;
+    let simTimeSec = 0;
+    let stageTimeSec = 0;
+    let climaxElapsedSec = currentStage === 'climax' ? 0 : Number.POSITIVE_INFINITY;
+    let boltAccumSec = 0;
+    let ringRotation = 0;
+    let moonRayRotation = 0;
+
+    const initialCount = getTargetCount(currentStage);
     for (let i = 0; i < initialCount; i += 1) {
-      particles.push(spawnParticle(stage === 'climax'));
+      particles.push(spawnParticle(currentStage === 'climax'));
     }
 
-    const startTime = performance.now();
+    const handleStageTransition = (nextStage: CinematicCanvasVfxProps['stage']) => {
+      if (nextStage === currentStage) return;
+      currentStage = nextStage;
+      stageTimeSec = 0;
+
+      if (nextStage === 'climax') {
+        climaxElapsedSec = 0;
+        const burstCount = getTargetCount('climax');
+        // Keep a subset of energized charging particles and propel them outward seamlessly.
+        for (let i = 0; i < particles.length; i += 1) {
+          const p = particles[i];
+          const angle = Math.atan2(p.y, p.x);
+          const kick = mode === 'absol' ? 480 : 380;
+          p.vx = Math.cos(angle) * kick;
+          p.vy = Math.sin(angle) * kick;
+          p.vz = -1.2;
+          p.lifeSec = 0;
+          p.maxLifeSec = 0.85 + Math.random() * 0.55;
+          p.isBurst = true;
+        }
+        while (particles.length < burstCount) {
+          particles.push(spawnParticle(true));
+        }
+      } else if (nextStage === 'charging') {
+        const target = getTargetCount('charging');
+        while (particles.length < target) {
+          particles.push(spawnParticle(false));
+        }
+      }
+    };
+
+    const moonGlowSprite = getSoftGlowSprite('#f43f5e');
+    const eyeGlowSprite = getSoftGlowSprite('#fb7185');
+    const primaryGlowSprite = getSoftGlowSprite(palette.primary);
+
+    let lastTimestamp = performance.now();
     let rafId = 0;
-    let boltTimer = 0;
 
     const render = (now: number) => {
-      const elapsedSec = (now - startTime) / 1000;
+      const rawDeltaMs = now - lastTimestamp;
+      lastTimestamp = now;
+
+      const step = advanceSimulationClock(simTimeSec, rawDeltaMs);
+      simTimeSec = step.nextSec;
+      const dt = step.dt;
+
+      handleStageTransition(stageRef.current);
+      stageTimeSec += dt;
+      if (Number.isFinite(climaxElapsedSec)) {
+        climaxElapsedSec += dt;
+      }
+
       const cx = width * 0.5;
       const cy = height * 0.47;
+      const chargeDurSec = chargeDurationSecRef.current;
+      const chargeProgress = currentStage === 'charging' ? Math.min(1, stageTimeSec / chargeDurSec) : 1;
+      const accel = easeInAnticipate(chargeProgress);
+      const climaxDecaySec = climaxDecaySecRef.current;
+      const climaxActive =
+        currentStage === 'climax' ||
+        (Number.isFinite(climaxElapsedSec) && climaxElapsedSec < climaxDecaySec + 0.55);
 
       ctx.clearRect(0, 0, width, height);
 
-      // 1. VOLUMETRIC CINEMATIC BACKDROP & GOD-RAYS
+      // 1. VOLUMETRIC CINEMATIC BACKDROP & ACCELERATING ENERGY AURA
       ctx.save();
-      if (mode === 'absol' && stage === 'charging') {
-        // Midnight eclipse vignette
-        const bg = ctx.createRadialGradient(cx, cy, 40, cx, cy, Math.max(width, height) * 0.72);
-        bg.addColorStop(0, 'rgba(159, 18, 57, 0.42)');
-        bg.addColorStop(0.45, 'rgba(30, 14, 58, 0.72)');
-        bg.addColorStop(1, 'rgba(2, 6, 23, 0.94)');
-        ctx.fillStyle = bg;
-        ctx.fillRect(0, 0, width, height);
+      if (mode === 'absol' && currentStage === 'charging') {
+        const moonEnter = easeOutSmooth(Math.min(1, stageTimeSec / Math.max(0.8, chargeDurSec * 0.52)));
+        const moonScale = 0.62 + moonEnter * 0.36 + accel * 0.18;
+        const moonR = Math.min(width, height) * 0.21 * moonScale;
+        const moonY = cy - 16 + (1 - moonEnter) * 46;
 
-        // Rising Volumetric Blood-Moon Eclipse with animated plasma corona
-        const moonScale = Math.min(1.12, 0.55 + elapsedSec * 0.24);
-        const moonR = Math.min(width, height) * 0.22 * moonScale;
-        const moonY = cy - 16 + Math.max(0, 52 - elapsedSec * 36);
-
+        moonRayRotation += dt * (0.18 + accel * 0.95);
         ctx.globalCompositeOperation = 'lighter';
-        // Rotating crimson-silver corona rays
-        const rayCount = 24;
+
+        // Baked soft crimson corona glow (drawImage instead of per-frame shadowBlur)
+        const coronaSize = moonR * 3.8;
+        ctx.globalAlpha = 0.55 + accel * 0.4;
+        ctx.drawImage(moonGlowSprite, cx - coronaSize * 0.5, moonY - coronaSize * 0.5, coronaSize, coronaSize);
+
+        // Rotating crimson-silver corona rays accelerating into climax
+        const rayCount = 20;
+        ctx.globalAlpha = 1;
         for (let i = 0; i < rayCount; i += 1) {
-          const a = (i / rayCount) * Math.PI * 2 + elapsedSec * 0.32;
-          const rayLen = moonR * (1.7 + 0.35 * Math.sin(elapsedSec * 4 + i * 1.7));
+          const a = (i / rayCount) * Math.PI * 2 + moonRayRotation;
+          const rayLen = moonR * (1.55 + accel * 0.48 + 0.22 * Math.sin(simTimeSec * (2.6 + accel * 4) + i * 1.7));
           ctx.beginPath();
           ctx.moveTo(cx + Math.cos(a - 0.05) * moonR * 0.92, moonY + Math.sin(a - 0.05) * moonR * 0.92);
           ctx.lineTo(cx + Math.cos(a) * rayLen, moonY + Math.sin(a) * rayLen);
           ctx.lineTo(cx + Math.cos(a + 0.05) * moonR * 0.92, moonY + Math.sin(a + 0.05) * moonR * 0.92);
           ctx.closePath();
-          ctx.fillStyle = i % 2 === 0 ? 'rgba(244, 63, 94, 0.22)' : 'rgba(248, 250, 252, 0.2)';
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(244, 63, 94, 0.22)' : 'rgba(248, 250, 252, 0.18)';
           ctx.fill();
         }
 
-        // Corona glow ring
-        const corona = ctx.createRadialGradient(cx, moonY, moonR * 0.85, cx, moonY, moonR * 1.75);
-        corona.addColorStop(0, 'rgba(255,255,255,0.95)');
-        corona.addColorStop(0.25, 'rgba(244,63,94,0.85)');
-        corona.addColorStop(0.65, 'rgba(139,92,246,0.35)');
-        corona.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = corona;
-        ctx.beginPath();
-        ctx.arc(cx, moonY, moonR * 1.75, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Dark eclipsed core
+        // Dark eclipsed moon core
         ctx.globalCompositeOperation = 'source-over';
         ctx.fillStyle = '#060814';
         ctx.beginPath();
         ctx.arc(cx, moonY, moonR * 0.94, 0, Math.PI * 2);
         ctx.fill();
 
-        // Razor silver crescent rim
+        // Two-pass razor silver crescent rim (no shadowBlur)
         ctx.globalCompositeOperation = 'lighter';
-        ctx.strokeStyle = 'rgba(248, 250, 252, 0.95)';
-        ctx.lineWidth = 4.5;
-        ctx.shadowColor = '#fb7185';
-        ctx.shadowBlur = 20;
+        ctx.strokeStyle = 'rgba(251, 113, 133, 0.42)';
+        ctx.lineWidth = 11;
         ctx.beginPath();
         ctx.arc(cx, moonY, moonR * 0.95, -Math.PI * 0.72, Math.PI * 0.24);
         ctx.stroke();
 
-        // Piercing crimson lens-flare eyes flare at 0.7s+
-        if (elapsedSec > 0.65) {
-          const eyeAlpha = Math.min(1, (elapsedSec - 0.65) * 1.6);
-          const eyeY = cy - 42;
-          ctx.globalAlpha = eyeAlpha;
-          [-34, 34].forEach((offsetX) => {
-            // Horizontal ruby anamorphic flare
-            const flare = ctx.createLinearGradient(cx + offsetX - 65, eyeY, cx + offsetX + 65, eyeY);
-            flare.addColorStop(0, 'rgba(244,63,94,0)');
-            flare.addColorStop(0.5, 'rgba(255,241,242,0.95)');
-            flare.addColorStop(1, 'rgba(244,63,94,0)');
-            ctx.fillStyle = flare;
-            ctx.fillRect(cx + offsetX - 65, eyeY - 2, 130, 4);
+        ctx.strokeStyle = 'rgba(248, 250, 252, 0.96)';
+        ctx.lineWidth = 3.8;
+        ctx.beginPath();
+        ctx.arc(cx, moonY, moonR * 0.95, -Math.PI * 0.72, Math.PI * 0.24);
+        ctx.stroke();
 
-            // Slanted ruby eye core
+        // Piercing crimson eyes appear gently then intensify toward climax
+        const eyeTriggerSec = chargeDurSec * 0.22;
+        if (stageTimeSec > eyeTriggerSec) {
+          const eyeAlpha = easeOutSmooth(Math.min(1, (stageTimeSec - eyeTriggerSec) / 0.85));
+          const eyeY = cy - 42;
+          const eyeGlowSize = 56 + accel * 28;
+          for (const offsetX of [-34, 34]) {
+            ctx.globalAlpha = eyeAlpha * (0.65 + accel * 0.35);
+            ctx.drawImage(
+              eyeGlowSprite,
+              cx + offsetX - eyeGlowSize * 0.5,
+              eyeY - eyeGlowSize * 0.5,
+              eyeGlowSize,
+              eyeGlowSize,
+            );
+
+            // Anamorphic horizontal crimson flare
+            const flareHalf = 48 + accel * 34;
+            ctx.globalAlpha = eyeAlpha * 0.72;
+            ctx.fillStyle = '#fb7185';
+            ctx.fillRect(cx + offsetX - flareHalf, eyeY - 1.5, flareHalf * 2, 3);
+
+            ctx.globalAlpha = eyeAlpha;
             ctx.fillStyle = '#f43f5e';
-            ctx.shadowColor = '#f43f5e';
-            ctx.shadowBlur = 24;
             ctx.beginPath();
-            ctx.ellipse(cx + offsetX, eyeY, 15, 5, offsetX < 0 ? 0.25 : -0.25, 0, Math.PI * 2);
+            ctx.ellipse(cx + offsetX, eyeY, 14, 4.8, offsetX < 0 ? 0.25 : -0.25, 0, Math.PI * 2);
             ctx.fill();
             ctx.fillStyle = '#ffffff';
             ctx.beginPath();
-            ctx.arc(cx + offsetX, eyeY, 3.5, 0, Math.PI * 2);
+            ctx.arc(cx + offsetX, eyeY, 3.2, 0, Math.PI * 2);
             ctx.fill();
-          });
+          }
         }
-      } else if (stage === 'charging') {
-        // 3D Volumetric Elemental Vortex + Inward Energy Streams
+      } else if (currentStage === 'charging') {
         ctx.globalCompositeOperation = 'lighter';
-        const auraR = Math.min(width, height) * (0.34 + Math.min(0.18, elapsedSec * 0.08));
-        const aura = ctx.createRadialGradient(cx, cy, 10, cx, cy, auraR);
-        aura.addColorStop(0, '#ffffff');
-        aura.addColorStop(0.28, `${palette.primary}aa`);
-        aura.addColorStop(0.65, `${palette.glow}44`);
-        aura.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = aura;
-        ctx.beginPath();
-        ctx.arc(cx, cy, auraR, 0, Math.PI * 2);
-        ctx.fill();
+        const auraSize = Math.min(width, height) * (0.66 + accel * 0.42);
+        ctx.globalAlpha = 0.48 + accel * 0.45;
+        ctx.drawImage(primaryGlowSprite, cx - auraSize * 0.5, cy - auraSize * 0.5, auraSize, auraSize);
 
-        // Rotating 3D Perspective Energy Rings
+        // Perspective energy rings accelerating inward as charge nears climax
+        ringRotation += dt * (0.65 + accel * 3.1);
         for (let r = 0; r < 3; r += 1) {
-          const ringPhase = (elapsedSec * 1.15 + r * 0.33) % 1;
-          const radius = (1 - ringPhase) * Math.min(width, height) * 0.44 + 36;
+          const ringSpeed = 0.65 + accel * 1.1;
+          const ringPhase = (simTimeSec * ringSpeed + r * 0.33) % 1;
+          const radius = (1 - easeInAnticipate(ringPhase)) * Math.min(width, height) * 0.44 + 34;
           ctx.save();
           ctx.translate(cx, cy);
-          ctx.rotate(elapsedSec * (r % 2 === 0 ? 1.4 : -1.1) + r);
+          ctx.rotate((r % 2 === 0 ? 1 : -0.82) * ringRotation + r);
           ctx.scale(1, 0.55 + r * 0.14);
+          const alpha = Math.sin(ringPhase * Math.PI) * (0.55 + accel * 0.4);
+          ctx.globalAlpha = alpha * 0.35;
+          ctx.strokeStyle = palette.primary;
+          ctx.lineWidth = 9;
+          ctx.beginPath();
+          ctx.arc(0, 0, radius, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.globalAlpha = alpha;
           ctx.strokeStyle = r % 2 === 0 ? palette.primary : palette.secondary;
-          ctx.globalAlpha = Math.sin(ringPhase * Math.PI) * 0.85;
-          ctx.lineWidth = 3.5;
-          ctx.shadowColor = palette.primary;
-          ctx.shadowBlur = 16;
+          ctx.lineWidth = 2.8;
           ctx.beginPath();
           ctx.arc(0, 0, radius, 0, Math.PI * 2);
           ctx.stroke();
           ctx.restore();
         }
-      } else if (stage === 'revealed') {
-        // Persistent Majestic God-Rays Behind Revealed Card
+      } else if (currentStage === 'revealed') {
+        // Gentle majestic god-rays behind revealed card
+        const revealFadeIn = easeOutSmooth(Math.min(1, stageTimeSec / 0.55));
         ctx.globalCompositeOperation = 'lighter';
-        const rayCount = mode === 'absol' ? 18 : isHighRarity ? 14 : 8;
-        const maxRay = Math.min(width, height) * (mode === 'absol' ? 0.52 : 0.42);
+        ctx.globalAlpha = revealFadeIn;
+        const rayCount = mode === 'absol' ? 16 : isHighRarity ? 12 : 8;
+        const maxRay = Math.min(width, height) * (mode === 'absol' ? 0.5 : 0.4);
         for (let i = 0; i < rayCount; i += 1) {
-          const a = (i / rayCount) * Math.PI * 2 + elapsedSec * 0.22;
+          const a = (i / rayCount) * Math.PI * 2 + simTimeSec * 0.18;
           ctx.beginPath();
           ctx.moveTo(cx, cy);
           ctx.lineTo(cx + Math.cos(a - 0.06) * maxRay, cy + Math.sin(a - 0.06) * maxRay);
@@ -488,146 +533,172 @@ export function CinematicCanvasVfx({
           ctx.fillStyle =
             mode === 'absol'
               ? i % 2 === 0
-                ? 'rgba(248, 250, 252, 0.14)'
-                : 'rgba(244, 63, 94, 0.16)'
-              : `${palette.primary}1e`;
+                ? 'rgba(248, 250, 252, 0.13)'
+                : 'rgba(244, 63, 94, 0.15)'
+              : colorWithAlpha(palette.primary, 0.13);
           ctx.fill();
         }
       }
       ctx.restore();
 
-      // 2. PROCEDURAL FRACTAL LIGHTNING (for Lightning cards, High-Rarity Charging, or Climax!)
-      boltTimer += 1;
-      const shouldBolt =
-        (stage === 'charging' && (element === 'lightning' || isHighRarity) && boltTimer % 7 === 0) ||
-        (stage === 'climax' && elapsedSec < 0.55 && boltTimer % 3 === 0);
-      if (shouldBolt) {
+      // 2. DELTA-TIME FRACTAL LIGHTNING (ramps frequency smoothly with charge acceleration)
+      boltAccumSec += dt;
+      const boltInterval =
+        currentStage === 'climax'
+          ? 0.065
+          : Math.max(0.085, 0.26 - accel * 0.17);
+      const canBolt =
+        !prefersReducedMotion &&
+        ((currentStage === 'charging' && (element === 'lightning' || isHighRarity)) ||
+          (climaxActive && climaxElapsedSec < 0.58));
+
+      if (canBolt && boltAccumSec >= boltInterval) {
+        boltAccumSec = 0;
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        ctx.shadowColor = mode === 'absol' ? '#f43f5e' : palette.primary;
-        ctx.shadowBlur = 22;
-        const bolts = element === 'lightning' ? 3 : 2;
+        const bolts = element === 'lightning' ? 2 : 1;
+        const outerColor = mode === 'absol' ? '#f43f5e' : palette.primary;
+        const coreColor = mode === 'absol' ? '#ffe4e6' : palette.secondary;
         for (let b = 0; b < bolts; b += 1) {
           const a = Math.random() * Math.PI * 2;
-          const dist = Math.min(width, height) * (0.36 + Math.random() * 0.25);
-          const x2 = cx + Math.cos(a) * dist;
-          const y2 = cy + Math.sin(a) * dist;
-          const boltColor = mode === 'absol' ? '#fda4af' : palette.secondary;
-          drawFractalBolt(ctx, cx, cy, x2, y2, 72, 4, boltColor, 2.8);
+          const dist = Math.min(width, height) * (0.34 + Math.random() * 0.24);
+          drawBatchedFractalBolt(
+            ctx,
+            cx,
+            cy,
+            cx + Math.cos(a) * dist,
+            cy + Math.sin(a) * dist,
+            outerColor,
+            coreColor,
+          );
         }
         ctx.restore();
       }
 
-      // 3. CLIMAX EXPLOSION: TRIPLE ABSOL NIGHT SLASHES + SUPERNOVA FLASH + SHOCKWAVES
-      if (stage === 'climax') {
+      // 3. CONTINUOUS CLIMAX EXPLOSION (runs smoothly across climax -> revealed without hard cut)
+      if (climaxActive) {
+        const t = climaxElapsedSec;
         const diag = Math.hypot(width, height) * 0.92;
         if (mode === 'absol') {
-          // Sequential Triple Night Slash: Slash 1 (0s) -> Slash 2 (0.18s) -> Giant X-Cross (0.36s)
-          drawCrescentSlash(ctx, cx, cy, diag, -0.62, elapsedSec / 0.55, '#f43f5e');
-          drawCrescentSlash(ctx, cx, cy, diag, 0.62, (elapsedSec - 0.18) / 0.55, '#c084fc');
-          drawCrescentSlash(ctx, cx, cy, diag * 1.12, -0.18, (elapsedSec - 0.34) / 0.6, '#fb7185');
+          drawCrescentSlash(ctx, cx, cy, diag, -0.62, t / 0.62, '#f43f5e');
+          drawCrescentSlash(ctx, cx, cy, diag, 0.62, (t - 0.19) / 0.62, '#c084fc');
+          drawCrescentSlash(ctx, cx, cy, diag * 1.12, -0.18, (t - 0.36) / 0.68, '#fb7185');
         }
 
-        // Expanding luminous shockwave rings
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         for (let s = 0; s < 3; s += 1) {
-          const st = Math.max(0, elapsedSec - s * 0.11);
-          if (st > 0 && st < 0.95) {
-            const p = st / 0.95;
-            const ringR = p * Math.max(width, height) * 0.62;
-            ctx.globalAlpha = (1 - p) * 0.92;
-            ctx.strokeStyle = s === 0 ? '#ffffff' : mode === 'absol' ? '#f43f5e' : palette.primary;
-            ctx.lineWidth = (1 - p) * 14 + 2;
-            ctx.shadowColor = mode === 'absol' ? '#f43f5e' : palette.primary;
-            ctx.shadowBlur = 28;
+          const st = t - s * 0.12;
+          const ringDuration = climaxDecaySec;
+          if (st > 0 && st < ringDuration) {
+            const p = easeOutSmooth(st / ringDuration);
+            const ringR = p * Math.max(width, height) * 0.64;
+            const ringAlpha = (1 - st / ringDuration) * 0.88;
+            const ringColor = s === 0 ? '#ffffff' : mode === 'absol' ? '#f43f5e' : palette.primary;
+
+            // Soft additive outer glow ring
+            ctx.globalAlpha = ringAlpha * 0.35;
+            ctx.strokeStyle = ringColor;
+            ctx.lineWidth = (1 - p) * 24 + 6;
+            ctx.beginPath();
+            ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Crisp core ring
+            ctx.globalAlpha = ringAlpha;
+            ctx.lineWidth = (1 - p) * 10 + 2;
             ctx.beginPath();
             ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
             ctx.stroke();
           }
         }
 
-        // Blinding Supernova Whiteout Flash (peaks strongly then clears smoothly)
-        const flashPeak = mode === 'absol' ? 0.38 : 0.18;
-        const flashEnd = mode === 'absol' ? 1.35 : 0.95;
-        if (elapsedSec < flashEnd) {
+        // Smooth flash envelope using pre-baked glow sprite (zero per-frame gradient alloc)
+        const flashPeak = mode === 'absol' ? 0.34 : 0.16;
+        const flashEnd = mode === 'absol' ? 1.15 : 0.82;
+        if (t < flashEnd) {
           const flashAlpha =
-            elapsedSec < flashPeak
-              ? Math.min(1, elapsedSec / Math.max(0.08, flashPeak))
-              : Math.max(0, 1 - (elapsedSec - flashPeak) / (flashEnd - flashPeak));
-          const flashGrad = ctx.createRadialGradient(
-            cx,
-            cy,
-            0,
-            cx,
-            cy,
-            Math.max(width, height) * 0.85,
+            t < flashPeak
+              ? easeInAnticipate(t / Math.max(0.08, flashPeak))
+              : 1 - easeOutSmooth((t - flashPeak) / (flashEnd - flashPeak));
+          const flashSize = Math.max(width, height) * 1.8;
+          ctx.globalAlpha = Math.max(0, Math.min(0.92, flashAlpha));
+          ctx.drawImage(
+            mode === 'absol' ? eyeGlowSprite : primaryGlowSprite,
+            cx - flashSize * 0.5,
+            cy - flashSize * 0.5,
+            flashSize,
+            flashSize,
           );
-          flashGrad.addColorStop(0, `rgba(255,255,255,${flashAlpha.toFixed(3)})`);
-          flashGrad.addColorStop(
-            0.42,
-            mode === 'absol'
-              ? `rgba(253,164,175,${(flashAlpha * 0.88).toFixed(3)})`
-              : `${palette.primary}${Math.round(flashAlpha * 195)
-                  .toString(16)
-                  .padStart(2, '0')}`,
-          );
-          flashGrad.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.fillStyle = flashGrad;
-          ctx.fillRect(0, 0, width, height);
         }
         ctx.restore();
       }
 
-      // 4. UPDATE & RENDER 3D PROJECTED PARTICLES
+      // 4. UPDATE & RENDER DELTA-TIME 3D PARTICLES VIA OFFSCREEN SPRITES
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < particles.length; i += 1) {
-        const p = particles[i];
-        p.life += 1;
+      const targetAmbient = getTargetCount('revealed');
+      const swirlRate = (mode === 'absol' ? 1.15 : 0.9) + accel * (mode === 'absol' ? 3.2 : 2.5);
+      const inwardDecay = Math.pow(0.988 - accel * 0.022, dt * 60);
+      const burstDrag = Math.pow(0.976, dt * 60);
 
-        if (stage === 'charging') {
-          // Swirl tangentially while accelerating inward in 3D depth
-          const swirl = mode === 'absol' ? 0.045 : 0.036;
-          const nx = p.x * Math.cos(swirl) - p.y * Math.sin(swirl);
-          const ny = p.x * Math.sin(swirl) + p.y * Math.cos(swirl);
-          p.x = nx * 0.985 + p.vx * 0.4;
-          p.y = ny * 0.985 + p.vy * 0.4;
-          p.z += p.vz;
-        } else if (stage === 'climax') {
-          p.x += p.vx;
-          p.y += p.vy;
-          p.z += p.vz;
-          p.vx *= 0.982;
-          p.vy *= 0.982;
+      for (let i = particles.length - 1; i >= 0; i -= 1) {
+        const p = particles[i];
+        p.lifeSec += dt;
+
+        if (currentStage === 'charging') {
+          const angleStep = swirlRate * dt;
+          const cosA = Math.cos(angleStep);
+          const sinA = Math.sin(angleStep);
+          const nx = p.x * cosA - p.y * sinA;
+          const ny = p.x * sinA + p.y * cosA;
+          const speedBoost = 0.65 + accel * 1.55;
+          p.x = nx * inwardDecay + p.vx * dt * 0.45 * speedBoost;
+          p.y = ny * inwardDecay + p.vy * dt * 0.45 * speedBoost;
+          p.z += p.vz * dt * speedBoost;
+        } else if (p.isBurst) {
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.z += p.vz * dt;
+          p.vx *= burstDrag;
+          p.vy *= burstDrag;
         } else {
-          // Gentle celestial afterglow drift
-          p.x += p.vx * 0.25;
-          p.y -= 0.75;
-          p.z += p.vz * 0.25;
+          p.x += p.vx * dt * 0.24;
+          p.y -= 44 * dt;
+          p.z += p.vz * dt * 0.25;
         }
 
-        p.angle += p.vAngle;
+        p.angle += p.vAngle * dt;
 
-        const shouldRespawn =
-          stage !== 'climax' && (p.life >= p.maxLife || p.z <= 0.22);
-        if (shouldRespawn) {
-          particles[i] = spawnParticle(false);
+        if (p.lifeSec >= p.maxLifeSec || p.z <= 0.18) {
+          if (currentStage === 'charging') {
+            particles[i] = spawnParticle(false);
+          } else if (currentStage === 'revealed') {
+            if (particles.length > targetAmbient) {
+              particles.splice(i, 1);
+            } else {
+              particles[i] = spawnParticle(false);
+            }
+          } else {
+            particles.splice(i, 1);
+          }
           continue;
         }
-
-        if (p.z <= 0.15 || p.life >= p.maxLife) continue;
 
         const fov = 320;
         const scale = fov / (fov * p.z);
         const sx = cx + p.x * scale;
         const sy = cy + p.y * scale;
-        const radius = Math.max(1.5, Math.min(28, p.size * scale));
-        const lifeFrac = p.life / p.maxLife;
-        const alpha =
-          lifeFrac < 0.18 ? lifeFrac / 0.18 : Math.max(0, 1 - (lifeFrac - 0.18) / 0.82);
+        if (sx < -64 || sx > width + 64 || sy < -64 || sy > height + 64) {
+          continue;
+        }
 
-        drawParticleShape(ctx, p, sx, sy, radius, alpha);
+        const radius = Math.max(1.5, Math.min(26, p.size * scale));
+        const lifeFrac = p.lifeSec / p.maxLifeSec;
+        const alpha =
+          lifeFrac < 0.16 ? lifeFrac / 0.16 : Math.max(0, 1 - (lifeFrac - 0.16) / 0.84);
+
+        drawParticleSprite(ctx, p, sx, sy, radius, alpha);
       }
       ctx.restore();
 
@@ -639,7 +710,7 @@ export function CinematicCanvasVfx({
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
     };
-  }, [mode, element, rarity, stage]);
+  }, [mode, element, rarity]);
 
   return (
     <canvas

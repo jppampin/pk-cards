@@ -48,6 +48,11 @@ export class SoundEffectsEngine {
     return this.ctx;
   }
 
+  warmUp(enabled = true): void {
+    if (!enabled) return;
+    this.getContext();
+  }
+
   private playTone(
     freq: number,
     durationSec: number,
@@ -67,6 +72,10 @@ export class SoundEffectsEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, start + durationSec);
     osc.connect(gain);
     gain.connect(ctx.destination);
+    osc.onended = () => {
+      osc.disconnect();
+      gain.disconnect();
+    };
     osc.start(start);
     osc.stop(start + durationSec);
   }
@@ -104,24 +113,24 @@ export class SoundEffectsEngine {
 
   playAbsolEclipseCharge(enabled: boolean): void {
     if (!enabled) return;
-    // Extended ~3.4s anime Eclipse cutscene orchestral-synth buildup
+    // Extended ~4.1s anime Eclipse cutscene orchestral-synth buildup accelerating into climax
     const harp = [
-      { t: 0.08, f: 293.66, g: 0.08 }, // D4
-      { t: 0.36, f: 311.13, g: 0.085 }, // Eb4
-      { t: 0.66, f: 440.0, g: 0.095 }, // A4
-      { t: 0.96, f: 587.33, g: 0.1 }, // D5
-      { t: 1.28, f: 622.25, g: 0.11 }, // Eb5
-      { t: 1.62, f: 880.0, g: 0.12 }, // A5
-      { t: 1.98, f: 587.33, g: 0.11 }, // D5
-      { t: 2.28, f: 880.0, g: 0.125 }, // A5
-      { t: 2.58, f: 1174.66, g: 0.135 }, // D6
-      { t: 2.86, f: 1244.51, g: 0.14 }, // Eb6
-      { t: 3.12, f: 1760.0, g: 0.15 }, // A6
+      { t: 0.1, f: 293.66, g: 0.075 }, // D4
+      { t: 0.56, f: 311.13, g: 0.08 }, // Eb4
+      { t: 1.04, f: 440.0, g: 0.09 }, // A4
+      { t: 1.5, f: 587.33, g: 0.095 }, // D5
+      { t: 1.94, f: 622.25, g: 0.105 }, // Eb5
+      { t: 2.34, f: 880.0, g: 0.115 }, // A5
+      { t: 2.7, f: 587.33, g: 0.11 }, // D5
+      { t: 3.02, f: 880.0, g: 0.125 }, // A5
+      { t: 3.3, f: 1174.66, g: 0.135 }, // D6
+      { t: 3.56, f: 1244.51, g: 0.14 }, // Eb6
+      { t: 3.82, f: 1760.0, g: 0.15 }, // A6
     ];
-    harp.forEach(({ t, f, g }) => this.playTone(f, 0.38, 'sine', g, t));
+    harp.forEach(({ t, f, g }) => this.playTone(f, 0.36, 'sine', g, t));
     // Deep accelerating eclipse heartbeat pulses
-    [0.15, 0.85, 1.5, 2.05, 2.5, 2.88, 3.18].forEach((t, i) => {
-      this.playTone(68 + i * 7, 0.28, 'triangle', 0.11 + i * 0.01, t);
+    [0.2, 1.05, 1.85, 2.52, 3.05, 3.48, 3.84].forEach((t, i) => {
+      this.playTone(68 + i * 7, 0.26, 'triangle', 0.105 + i * 0.01, t);
     });
   }
 

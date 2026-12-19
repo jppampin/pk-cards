@@ -4,6 +4,17 @@ Todos los cambios relevantes de **PokéVault (`pk-cards`)** se documentan en est
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-19
+
+### Changed
+- **Coreografía cinematográfica más pausada con aceleración progresiva hacia el climax (`src/ui/animation/choreography.ts`):** duraciones ~20–30% más apreciables (`chargeMs`, `tearBurstMs`), curvas de aceleración (`easeInAnticipate`, `easeProgressiveRip`), entrada/salida continua entre cartas (`card-deal-in` / `card-exit-out`), espera del cruce de 90° en el flip 3D antes de iniciar la carga y sincronización de todas las animaciones CSS vía `--charge-ms`, `--climax-ms` y `--tear-ms` (incluyendo replay de Absol).
+- **Motor Canvas 3D persistente y GPU-friendly (`CinematicCanvasVfx.tsx`, `canvasSprites.ts`):** sprites offscreen con halo pre-horneado (`drawImage`), física normalizada por delta-time (`dt <= 0.05s`) consistente en 60/90/120 Hz, tope DPR `1.5`, y deduplicación de capas DOM/SVG redundantes en `AbsolRevealCinematic.tsx`, `ElementalRevealFx.tsx` y `RevealEffects.tsx`.
+- **Precarga asíncrona de cartas y audio warm-up (`imagePreloader.ts`, `PokemonCardView.tsx`, `browserAdapters.ts`):** precarga y `img.decode()` de `.webp` al iniciar la sesión de apertura, carga `eager` + `decoding="async"` dentro de los modales de apertura/detalle, `sound.warmUp()` en el primer gesto y `disconnect()` de nodos Web Audio al finalizar.
+
+### Fixed
+- **Bug de traba y arranque saltado (*stutter + jump*) en cinemáticas:** eliminados `ctx.shadowBlur` y `ctx.createRadialGradient` del loop por partícula, evitado el desmontaje/remontaje del `<canvas>` entre `charging → climax → revealed`, retirado `backdrop-blur-lg` de contenedores con `camera-shake`, eliminada la animación de `letter-spacing` y `background: radial-gradient` en CSS, y sacado el rasgado de sobres/cofres de `setState` por frame (usando refs y variables CSS GPU-compositadas).
+- **Snaps geométricos y parpadeos entre fases:** corregido el retroceso de `-95°` a `0°` en la tapa del cofre Mystery Box (`--chest-lid-start-deg`), el doble transform de la solapa del sobre al iniciar `isTearing`, el salto de escala/opacidad al emerger la carta tras el climax y el parpadeo oscuro entre `silhouette_charging` y `climax_flash`.
+
 ## [1.2.0] - 2026-12-19
 
 ### Added
