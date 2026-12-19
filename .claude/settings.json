@@ -1,0 +1,30 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "clean-env hook autofix"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "clean-env hook gate-lint"
+          },
+          {
+            "type": "command",
+            "command": "clean-env hook gate-artifacts"
+          }
+        ]
+      }
+    ]
+  }
+}

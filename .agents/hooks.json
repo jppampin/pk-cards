@@ -1,0 +1,25 @@
+{
+  "clean-kit-autofix": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file|write_to_file|replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "clean-env hook agy-adapter PostToolUse autofix",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  },
+  "clean-kit-gates": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "clean-env hook agy-adapter Stop gate-lint gate-artifacts",
+        "timeout": 30
+      }
+    ]
+  }
+}

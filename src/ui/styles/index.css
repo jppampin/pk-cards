@@ -1,0 +1,146 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body {
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* 3D Holographic Card Physics & Foil Shaders */
+.holo-perspective {
+  perspective: 900px;
+}
+
+.holo-card {
+  --rx: 0deg;
+  --ry: 0deg;
+  --mx: 50%;
+  --my: 50%;
+  --opacity: 0;
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  transform-style: preserve-3d;
+  transition: transform 0.16s ease-out;
+  will-change: transform;
+}
+
+.holo-card:not(:hover) {
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.holo-foil {
+  background: radial-gradient(
+      circle at var(--mx) var(--my),
+      rgba(255, 255, 255, 0.55) 0%,
+      rgba(255, 255, 255, 0.12) 26%,
+      transparent 60%
+    ),
+    linear-gradient(
+      115deg,
+      transparent 18%,
+      rgba(255, 0, 128, 0.35) 36%,
+      rgba(255, 230, 0, 0.42) 48%,
+      rgba(0, 255, 213, 0.38) 60%,
+      rgba(124, 58, 237, 0.35) 72%,
+      transparent 88%
+    );
+  background-size: 220% 220%;
+  background-position: var(--mx) var(--my);
+  mix-blend-mode: color-dodge;
+  opacity: calc(0.32 + var(--opacity) * 0.55);
+  transition: opacity 0.25s ease;
+}
+
+.holo-foil-reverse {
+  background: linear-gradient(
+    125deg,
+    transparent 20%,
+    rgba(226, 232, 240, 0.42) 45%,
+    rgba(125, 211, 252, 0.36) 55%,
+    transparent 78%
+  );
+  background-size: 200% 200%;
+  background-position: var(--mx) var(--my);
+  mix-blend-mode: screen;
+  opacity: calc(0.24 + var(--opacity) * 0.45);
+}
+
+.holo-foil-fullart {
+  background: radial-gradient(
+      circle at var(--mx) var(--my),
+      rgba(255, 250, 200, 0.72) 0%,
+      rgba(251, 191, 36, 0.25) 28%,
+      transparent 62%
+    ),
+    conic-gradient(
+      from 45deg at var(--mx) var(--my),
+      rgba(255, 0, 128, 0.4),
+      rgba(255, 180, 0, 0.45),
+      rgba(56, 189, 248, 0.45),
+      rgba(168, 85, 247, 0.45),
+      rgba(255, 0, 128, 0.4)
+    );
+  mix-blend-mode: color-dodge;
+  opacity: calc(0.4 + var(--opacity) * 0.5);
+  animation: holo-idle 6s ease-in-out infinite;
+}
+
+@keyframes holo-idle {
+  0%,
+  100% {
+    filter: hue-rotate(0deg) brightness(1);
+  }
+  50% {
+    filter: hue-rotate(28deg) brightness(1.12);
+  }
+}
+
+@keyframes float-pack {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(-0.8deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(0.8deg);
+  }
+}
+
+.animate-float-pack {
+  animation: float-pack 3.2s ease-in-out infinite;
+}
+
+@keyframes card-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.82) translateY(20px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-card-pop {
+  animation: card-pop 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes scan-beam {
+  0% {
+    transform: translateY(0%);
+  }
+  50% {
+    transform: translateY(100%);
+  }
+  100% {
+    transform: translateY(0%);
+  }
+}
+
+.animate-scan-beam {
+  animation: scan-beam 1.4s ease-in-out infinite;
+}
+
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}

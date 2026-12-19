@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "hooks": {
+    "postToolUse": [
+      {
+        "type": "command",
+        "bash": "clean-env hook autofix"
+      }
+    ],
+    "sessionEnd": [
+      {
+        "type": "command",
+        "bash": "clean-env hook gate-lint"
+      },
+      {
+        "type": "command",
+        "bash": "clean-env hook gate-artifacts"
+      }
+    ]
+  }
+}
