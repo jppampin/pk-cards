@@ -58,6 +58,21 @@ export function computeOwnedCardValueUsd(owned: OwnedCard): number {
   return computeCardValueUsd(owned.snapshot, owned.finish, owned.grade);
 }
 
+export function computeGradedScenarioValueUsd(
+  card: Pick<CardDefinition, 'baseMarketValueUsd' | 'rarityTier'>,
+  finish: CardFinish,
+  overallGrade: number,
+  isPristine: boolean,
+): number {
+  const base =
+    Number.isFinite(card.baseMarketValueUsd) && card.baseMarketValueUsd > 0
+      ? card.baseMarketValueUsd
+      : getFallbackBaseValueUsd(card.rarityTier);
+  const finishMult = getFinishMultiplier(finish);
+  const gradeMult = getGradeMultiplier(overallGrade, isPristine);
+  return Math.round(base * finishMult * gradeMult * 100) / 100;
+}
+
 export function computeSellPriceCoins(valueUsd: number): number {
   const coins = Math.round(valueUsd * COINS_PER_USD * SELL_RATE);
   return Math.max(MIN_SELL_COINS, coins);

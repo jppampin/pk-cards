@@ -5,6 +5,7 @@ import {
   Coins,
   Heart,
   Moon,
+  RotateCcw,
   RotateCw,
   ShieldCheck,
   Sparkles,
@@ -25,6 +26,7 @@ import { CinematicCanvasVfx } from './CinematicCanvasVfx';
 import { PokemonCardView } from './PokemonCardView';
 import { getRevealTimings } from '../animation/choreography';
 import { preloadCardImages } from '../animation/imagePreloader';
+import { usePinchZoom } from '../hooks/usePinchZoom';
 
 export function CardDetailModal() {
   const {
@@ -44,6 +46,22 @@ export function CardDetailModal() {
     'idle' | 'charging' | 'climax' | 'revealed'
   >('idle');
   const replayTimersRef = useRef<number[]>([]);
+
+  const {
+    viewportRef: detailZoomViewportRef,
+    zoom: detailZoom,
+    pan: detailPan,
+    isInteracting: isDetailZooming,
+    resetView: resetDetailZoom,
+    pointerHandlers: detailZoomHandlers,
+  } = usePinchZoom({
+    initialZoom: 1,
+    minZoom: 1,
+    maxZoom: 3,
+    doubleTapZoom: 2,
+    maxOffsetPerUnit: 130,
+    resetKey: selectedCard?.instanceId ?? null,
+  });
 
   const clearReplayTimers = () => {
     replayTimersRef.current.forEach((id) => window.clearTimeout(id));
@@ -85,6 +103,7 @@ export function CardDetailModal() {
   const finishMult = getFinishMultiplier(selectedCard.finish);
 
   const handleFlipToggle = () => {
+    resetDetailZoom();
     setShowBack((prev) => !prev);
     if (state) {
       sound.playPageTurn(state.profile.soundEnabled);
@@ -125,32 +144,63 @@ export function CardDetailModal() {
 
         <div className="grid gap-6 md:grid-cols-[270px_1fr]">
           <div className="flex flex-col items-center">
-            <div className="flip-scene w-full max-w-[260px]">
-              <div className={`flip-card ${showBack ? 'is-flipped' : ''}`}>
-                <div
-                  aria-hidden={showBack}
-                  className={`flip-face ${showBack ? 'pointer-events-none' : ''}`}
-                >
-                  <PokemonCardView
-                    card={selectedCard}
-                    size="lg"
-                    showMetaFooter={false}
-                    onClick={() => setZoomOpen(true)}
-                  />
-                </div>
-                <div
-                  aria-hidden={!showBack}
-                  className={`flip-face flip-face-back absolute inset-0 flex items-center justify-center ${
-                    showBack ? '' : 'pointer-events-none'
-                  }`}
-                >
-                  <CardBackSvg
-                    hintRarity={snapshot.rarityTier}
-                    hasSlab={grade !== null}
-                  />
+            <div
+              ref={detailZoomViewportRef}
+              {...detailZoomHandlers}
+              className={`relative w-full max-w-[260px] overflow-hidden rounded-2xl select-none touch-none ${
+                detailZoom > 1 ? 'cursor-grab active:cursor-grabbing' : ''
+              }`}
+            >
+              <div
+                className={`flip-scene w-full will-change-transform ${
+                  isDetailZooming ? '' : 'transition-transform duration-150 ease-out'
+                }`}
+                style={{
+                  transform: `translate3d(${detailPan.x}px, ${detailPan.y}px, 0) scale(${detailZoom})`,
+                }}
+              >
+                <div className={`flip-card ${showBack ? 'is-flipped' : ''}`}>
+                  <div
+                    aria-hidden={showBack}
+                    className={`flip-face ${showBack ? 'pointer-events-none' : ''}`}
+                  >
+                    <PokemonCardView
+                      card={selectedCard}
+                      size="lg"
+                      eager
+                      interactive={detailZoom <= 1.01}
+                      showMetaFooter={false}
+                    />
+                  </div>
+                  <div
+                    aria-hidden={!showBack}
+                    className={`flip-face flip-face-back absolute inset-0 flex items-center justify-center ${
+                      showBack ? '' : 'pointer-events-none'
+                    }`}
+                  >
+                    <CardBackSvg
+                      hintRarity={snapshot.rarityTier}
+                      hasSlab={grade !== null}
+                    />
+                  </div>
                 </div>
               </div>
+
+              {detailZoom > 1.02 ? (
+                <button
+                  type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={resetDetailZoom}
+                  className="absolute right-2 bottom-2 z-20 inline-flex items-center gap-1 rounded-full bg-slate-950/90 px-2.5 py-1 text-[10px] font-black text-cyan-200 ring-1 ring-cyan-400/40 hover:bg-slate-900"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  {detailZoom.toFixed(1)}×
+                </button>
+              ) : null}
             </div>
+            <p className="mt-1.5 text-[10px] font-semibold text-slate-400">
+              Pellizcá, rueda o doble toque para hacer zoom
+            </p>
 
             <div className="mt-3 flex flex-wrap justify-center gap-2">
               <button

@@ -3,6 +3,7 @@ import {
   Coins,
   Gift,
   Infinity as InfinityIcon,
+  Library,
   Moon,
   PackageOpen,
   Sparkles,
@@ -12,7 +13,15 @@ import { BoosterPackArt, MysteryChestArt } from '../components/BoosterPackArt';
 import { useGame } from '../context/GameContext';
 
 export function ShopPage() {
-  const { state, sets, busy, openPack, openMysteryBox, launchAbsolDemo } = useGame();
+  const {
+    state,
+    sets,
+    busy,
+    openPack,
+    openMysteryBox,
+    openCatalogForSet,
+    launchAbsolDemo,
+  } = useGame();
   const [chosenBoxSetId, setChosenBoxSetId] = useState<string>('');
   const selectedBoxSetId = chosenBoxSetId || sets[0]?.id || '';
 
@@ -120,6 +129,15 @@ export function ShopPage() {
                     </>
                   )}
                 </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => openCatalogForSet(set.id)}
+                className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-extrabold text-slate-300 transition hover:border-indigo-400/40 hover:bg-indigo-500/15 hover:text-white"
+              >
+                <Library className="h-3.5 w-3.5 text-indigo-300" />
+                Ver cartas del set
               </button>
             </div>
           ))}

@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from 'react';
+import { useState } from 'react';
 import {
   AlertTriangle,
   Crosshair,
@@ -10,6 +10,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import type { CardDefectSeverity, OwnedCard } from '@domain/models/collection';
+import { usePinchZoom } from '../hooks/usePinchZoom';
 import { PokemonCardView } from './PokemonCardView';
 
 interface CardZoomModalProps {
@@ -26,60 +27,27 @@ const SEVERITY_BADGES: Record<CardDefectSeverity, { text: string; style: string 
 };
 
 export function CardZoomModal({ card, onClose }: CardZoomModalProps) {
-  const [zoom, setZoom] = useState<number>(1.5);
-  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [showCenteringGrid, setShowCenteringGrid] = useState(false);
   const [highlightDefects, setHighlightDefects] = useState(true);
 
-  const dragRef = useRef<{
-    startX: number;
-    startY: number;
-    origX: number;
-    origY: number;
-  } | null>(null);
+  const {
+    viewportRef,
+    zoom,
+    pan,
+    isInteracting,
+    applyZoom,
+    resetView,
+    pointerHandlers,
+  } = usePinchZoom({
+    initialZoom: 1.5,
+    minZoom: 1,
+    maxZoom: 3.5,
+    doubleTapZoom: 2.5,
+    maxOffsetPerUnit: 175,
+    resetKey: card.instanceId,
+  });
 
   const defects = card.condition?.defects ?? [];
-
-  const clampPan = (x: number, y: number, currentZoom: number) => {
-    const maxOffset = Math.max(0, (currentZoom - 1) * 165);
-    return {
-      x: Math.max(-maxOffset, Math.min(maxOffset, x)),
-      y: Math.max(-maxOffset, Math.min(maxOffset, y)),
-    };
-  };
-
-  const applyZoom = (nextZoom: number) => {
-    const clamped = Math.max(1, Math.min(3, Math.round(nextZoom * 10) / 10));
-    setZoom(clamped);
-    setPan((prev) => clampPan(prev.x, prev.y, clamped));
-  };
-
-  const resetView = () => {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
-  };
-
-  const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (zoom <= 1) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    dragRef.current = {
-      startX: e.clientX,
-      startY: e.clientY,
-      origX: pan.x,
-      origY: pan.y,
-    };
-  };
-
-  const handlePointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (!dragRef.current) return;
-    const dx = e.clientX - dragRef.current.startX;
-    const dy = e.clientY - dragRef.current.startY;
-    setPan(clampPan(dragRef.current.origX + dx, dragRef.current.origY + dy, zoom));
-  };
-
-  const handlePointerUp = () => {
-    dragRef.current = null;
-  };
 
   return (
     <div
@@ -100,7 +68,7 @@ export function CardZoomModal({ card, onClose }: CardZoomModalProps) {
               Lupa de Coleccionista — {card.snapshot.name}
             </h2>
             <p className="text-[11px] text-slate-400">
-              Arrastrá para revisar esquinas, bordes, centrado y brillo antes de gradear
+              Pellizcá con 2 dedos, usá la rueda, doble toque o arrastrá para inspeccionar
             </p>
           </div>
         </div>
@@ -115,27 +83,28 @@ export function CardZoomModal({ card, onClose }: CardZoomModalProps) {
         </button>
       </div>
 
-      {/* Interactive Zoom Viewport */}
+      {/* Interactive Pinch-to-Zoom Viewport */}
       <div
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        className={`relative flex flex-1 items-center justify-center overflow-hidden p-4 select-none ${
-          zoom > 1 ? 'cursor-grab touch-none active:cursor-grabbing' : ''
+        ref={viewportRef}
+        {...pointerHandlers}
+        className={`relative flex flex-1 items-center justify-center overflow-hidden p-4 select-none touch-none ${
+          zoom > 1 ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'
         }`}
       >
         <div
-          className="relative transition-transform duration-150 ease-out"
+          className={`relative will-change-transform ${
+            isInteracting ? '' : 'transition-transform duration-150 ease-out'
+          }`}
           style={{
-            transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+            transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
           }}
         >
           <div className="relative w-64 sm:w-80">
             <PokemonCardView
               card={card}
               size="lg"
-              interactive={zoom === 1}
+              eager
+              interactive={zoom <= 1.01}
               showMetaFooter={false}
               highlightDefects={highlightDefects}
             />
@@ -187,12 +156,15 @@ export function CardZoomModal({ card, onClose }: CardZoomModalProps) {
               <button
                 type="button"
                 onClick={() => applyZoom(zoom + 0.5)}
-                disabled={zoom >= 3}
+                disabled={zoom >= 3.5}
                 aria-label="Acercar"
                 className="rounded-xl bg-white/10 p-2 text-white hover:bg-white/20 disabled:opacity-35"
               >
                 <ZoomIn className="h-4 w-4" />
               </button>
+              <span className="rounded-xl bg-slate-950/90 px-2.5 py-1.5 text-[11px] font-black text-cyan-200 ring-1 ring-cyan-400/30">
+                {zoom.toFixed(1)}×
+              </span>
               <button
                 type="button"
                 onClick={resetView}

@@ -4,6 +4,13 @@ Todos los cambios relevantes de **PokéVault (`pk-cards`)** se documentan en est
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-19
+
+### Added
+- **Catálogo de cartas por colección (`CatalogPage.tsx`):** nueva pestaña **Catálogo** en el dock (desktop y móvil de 5 columnas) más acceso directo **Ver cartas del set** en cada sobre de la Tienda (`openCatalogForSet`), con progreso por colección, carta más buscada, filtros por posesión (`Obtenidas`/`Faltantes`), rareza, búsqueda por nombre/`#`, ordenamiento y modal de vista previa con valores estimados por acabado.
+- **Estimador de valor antes de gradear (`GradingValueEstimator.tsx`, `gradingEngine.ts`, `valuationEngine.ts`):** proyección determinista en dominio (`estimateGradeDistribution` + `buildGradingValueProjection`) integrada en la cabina de **Gradeo** mostrando valor actual, valor esperado, punto de equilibrio (*break-even*), notas bloqueadas por fallas físicas y tabla por calificación (`10 Pristine` hasta `6` o inferior alcanzable) con probabilidad `%`, USD, monedas de venta y balance neto frente al costo del servicio (`Estándar`/`Prestigio`/Modo Libre).
+- **Pinch-to-Zoom reutilizable en navegación de cartas (`pinchZoomMath.ts`, `usePinchZoom.ts`):** pellizco multitáctil con 2 dedos anclado al punto medio, arrastre fluido sin lag CSS, rueda del mouse / pinch de trackpad y doble toque integrados en la **Lupa (`CardZoomModal.tsx`)**, **Detalle de carta (`CardDetailModal.tsx`)** y vista previa del **Catálogo**.
+
 ## [1.2.1] - 2026-12-19
 
 ### Changed

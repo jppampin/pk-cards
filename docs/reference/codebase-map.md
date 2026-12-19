@@ -1,6 +1,6 @@
 # Mapa del Código Fuente (`src/`)
 
-Inventario exacto de los **46 archivos** de `src/` (**38 archivos de producción** y **8 suites de pruebas**).
+Inventario exacto de los **52 archivos** de `src/` (**43 archivos de producción** y **9 suites de pruebas**).
 
 ---
 
@@ -12,9 +12,9 @@ Inventario exacto de los **46 archivos** de `src/` (**38 archivos de producción
 | `src/application/` | 2 | 1 | 3 |
 | `src/infrastructure/` | 4 | 1 | 5 |
 | `src/app/` | 1 | 0 | 1 |
-| `src/ui/` | 20 | 1 | 21 |
+| `src/ui/` | 25 | 2 | 27 |
 | Raíz `src/` (`main.tsx`, `vite-env.d.ts`) | 2 | 0 | 2 |
-| **Total** | **38** | **8** | **46** |
+| **Total** | **43** | **9** | **52** |
 
 ---
 
@@ -78,8 +78,11 @@ Componentes React (*Humble Objects*) y hoja de estilos de juego/animaciones.
 |---|---:|---|
 | `src/ui/App.tsx` | 246 | Shell principal, HUD de juego (rango, monedas, regalo diario, Modo Libre) y dock responsivo PC/Android |
 | `src/ui/context/GameContext.tsx` | 459 | Estado React, lock *single-flight* (`runMutation`), caché de sets (`loadSetCards`) y despacho de acciones |
+| `src/ui/hooks/pinchZoomMath.ts` | 91 | Matemática pura de pinch-to-zoom (escala acotada, anclaje del punto medio entre 2 dedos, pan y rueda) |
+| `src/ui/hooks/usePinchZoom.ts` | 215 | Hook reutilizable de pinch-to-zoom multitáctil, rueda del mouse, doble toque y arrastre fluido |
 | `src/ui/hooks/usePwaInstall.ts` | 53 | Hook para capturar `beforeinstallprompt`, detectar modo `standalone` y ofrecer instalación PWA en 1 toque |
-| `src/ui/pages/ShopPage.tsx` | 202 | Estantería de sobres 3D y vitrina de los 4 cofres Mystery Box |
+| `src/ui/pages/ShopPage.tsx` | 233 | Estantería de sobres 3D con acceso al Catálogo y vitrina de los 4 cofres Mystery Box |
+| `src/ui/pages/CatalogPage.tsx` | 488 | Catálogo completo de cartas disponibles por colección con progreso, filtros, búsqueda y vista previa con pinch-to-zoom |
 | `src/ui/pages/BinderPage.tsx` | 775 | Álbum físico con tapa personalizable, anillos metálicos, hojas `3×3`, espacios vacíos, vitrina de *Slabs*, búsqueda y botón actualizar precios |
 | `src/ui/pages/GradingPage.tsx` | 390 | Cabina animada PokéLab con barras de escaneo, inspección con lupa y entrega de *Slab* |
 | `src/ui/pages/ProfilePage.tsx` | 276 | Carnet de entrenadora, misiones con progreso, exportar/importar JSON e instrucciones PWA |
@@ -90,6 +93,7 @@ Componentes React (*Humble Objects*) y hoja de estilos de juego/animaciones.
 | `src/ui/components/CardZoomModal.tsx` | 273 | Lupa interactiva `1×–3×` con arrastre, guía de centrado y marcadores de fallas |
 | `src/ui/components/CinematicCanvasVfx.tsx` | 482 | Motor 3D en HTML5 Canvas a 60fps con mezcla aditiva de luz, rayos fractales, partículas 3D, corona lunar de plasma y triple Tajo Umbrío |
 | `src/ui/components/ElementalRevealFx.tsx` | 396 | Animaciones SVG elementales por tipo de Pokémon (fuego, agua, rayos, planta, psíquico, dragón, lucha, oscuro, metal y cósmico) |
+| `src/ui/components/GradingValueEstimator.tsx` | 162 | Proyección de valor USD, monedas, balance neto, break-even y probabilidades por nota antes de enviar a gradear |
 | `src/ui/components/PackOpeningModal.tsx` | 623 | Modal de apertura cinematográfica: rasgado progresivo → dorso → silueta elemental con amagues → destello de clímax → aparición y resumen |
 | `src/ui/components/PokemonCardView.tsx` | 416 | Carta holográfica 3D táctil/mouse, carcasa *Slab*, arte SVG de respaldo y renderizado visual de fallas físicas |
 | `src/ui/components/RevealEffects.tsx` | 193 | Rayos giratorios traseros (`layer="back"`) y destello blanco/dorado + triple shockwave + 16 estrellas en primer plano (`layer="front"`) |
@@ -100,15 +104,16 @@ Componentes React (*Humble Objects*) y hoja de estilos de juego/animaciones.
 
 ---
 
-## 6. Suite de Pruebas (`Vitest` — 8 archivos, 30 tests)
+## 6. Suite de Pruebas (`Vitest` — 9 archivos, 39 tests)
 
 | Archivo de prueba | LOC | Qué valida |
 |---|---:|---|
 | `src/domain/services/__tests__/conditionEngine.test.ts` | 82 | Generación Pack Fresh vs. fallas y penalización de gradeo (4 tests) |
-| `src/domain/services/__tests__/gradingEngine.test.ts` | 35 | Rangos de sub-notas, certificado y Pristine 10 Black Label (2 tests) |
+| `src/domain/services/__tests__/gradingEngine.test.ts` | 141 | Subnotas, Pristine 10, distribución exacta por tier/defectos y proyección de valor/break-even (5 tests) |
 | `src/domain/services/__tests__/packOpeningEngine.test.ts` | 81 | Distribución de 10 cartas por sobre y garantías de Mystery Box Mítica (2 tests) |
 | `src/domain/services/__tests__/saveValidator.test.ts` | 146 | Recálculo de multiplicador, rechazo de overflow/claves inseguras/duplicados y validación de `condition` (3 tests) |
-| `src/domain/services/__tests__/valuationEngine.test.ts` | 61 | Multiplicadores de acabado, *Slabs* 10/Pristine y precio de venta mínimo (3 tests) |
+| `src/domain/services/__tests__/valuationEngine.test.ts` | 69 | Multiplicadores de acabado, *Slabs* 10/Pristine, escenarios por nota y precio de venta mínimo (4 tests) |
 | `src/application/use-cases/__tests__/gameUseCases.test.ts` | 195 | Ciclo completo con puertos en memoria: inicio, sobres, Modo Libre, gradeo, venta de repetidas, regalo 24h y `refreshCollectionPrices` (8 tests) |
 | `src/infrastructure/catalog/__tests__/tcgdexCatalogAdapter.test.ts` | 28 | Normalización de rarezas ES/EN y sanitización anti-traversal de rutas `/cards/*.webp` (2 tests) |
 | `src/ui/animation/__tests__/choreography.test.ts` | 73 | Clamping de delta-time (`<= 0.05s`), curvas de aceleración progresiva y coherencia de cronogramas por rareza (6 tests) |
+| `src/ui/hooks/__tests__/pinchZoomMath.test.ts` | 77 | Clamping de zoom/pan, ratio 2 dedos con anclaje de punto medio, desplazamiento y rueda (5 tests) |

@@ -8,6 +8,7 @@ import type {
 import { GRADING_SERVICE_COSTS } from '@domain/models/shop';
 import { computeOwnedCardValueUsd } from '@domain/services/valuationEngine';
 import { CardZoomModal } from '../components/CardZoomModal';
+import { GradingValueEstimator } from '../components/GradingValueEstimator';
 import { PokemonCardView } from '../components/PokemonCardView';
 import { RevealEffects } from '../components/RevealEffects';
 import { useGame } from '../context/GameContext';
@@ -318,6 +319,14 @@ export function GradingPage() {
                 </button>
               </div>
             </div>
+
+            {selectedCard ? (
+              <GradingValueEstimator
+                card={selectedCard}
+                serviceTier={tier}
+                freePlayMode={freePlayMode}
+              />
+            ) : null}
 
             <button
               type="button"

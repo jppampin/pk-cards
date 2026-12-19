@@ -19,7 +19,7 @@ import type {
 import type { MysteryBoxTier, MysteryBoxTierId } from '@domain/models/shop';
 import type { AppContainer } from '../../app/container';
 
-export type ActiveTab = 'shop' | 'binder' | 'grading' | 'profile';
+export type ActiveTab = 'shop' | 'catalog' | 'binder' | 'grading' | 'profile';
 
 export interface OpeningSession {
   readonly kind: 'pack' | 'mystery_box';
@@ -51,6 +51,9 @@ interface GameContextValue {
   readonly closeOpeningSession: () => void;
   readonly selectedCard: OwnedCard | null;
   readonly setSelectedCard: (card: OwnedCard | null) => void;
+  readonly selectedCatalogSetId: string | null;
+  readonly setSelectedCatalogSetId: (setId: string | null) => void;
+  readonly openCatalogForSet: (setId: string) => void;
   readonly preselectedGradeCardId: string | null;
   readonly openGradingForCard: (instanceId: string) => void;
   readonly clearPreselectedGradeCard: () => void;
@@ -93,6 +96,7 @@ export function GameProvider({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>('shop');
+  const [selectedCatalogSetId, setSelectedCatalogSetId] = useState<string | null>(null);
   const [openingSession, setOpeningSession] = useState<OpeningSession | null>(null);
   const [selectedCard, setSelectedCard] = useState<OwnedCard | null>(null);
   const [preselectedGradeCardId, setPreselectedGradeCardId] = useState<string | null>(null);
@@ -453,6 +457,13 @@ export function GameProvider({
     setActiveTab('grading');
   }, []);
 
+  const openCatalogForSet = useCallback((setId: string) => {
+    setSelectedCard(null);
+    setOpeningSession(null);
+    setSelectedCatalogSetId(setId);
+    setActiveTab('catalog');
+  }, []);
+
   const value = useMemo<GameContextValue>(
     () => ({
       state,
@@ -466,6 +477,9 @@ export function GameProvider({
       closeOpeningSession: () => setOpeningSession(null),
       selectedCard,
       setSelectedCard,
+      selectedCatalogSetId,
+      setSelectedCatalogSetId,
+      openCatalogForSet,
       preselectedGradeCardId,
       openGradingForCard,
       clearPreselectedGradeCard: () => setPreselectedGradeCardId(null),
@@ -498,6 +512,8 @@ export function GameProvider({
       activeTab,
       openingSession,
       selectedCard,
+      selectedCatalogSetId,
+      openCatalogForSet,
       preselectedGradeCardId,
       openGradingForCard,
       toast,

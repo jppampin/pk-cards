@@ -6,6 +6,7 @@ import {
   Download,
   Gift,
   Infinity as InfinityIcon,
+  Library,
   Sparkles,
   Store,
   User,
@@ -19,12 +20,14 @@ import { PackOpeningModal } from './components/PackOpeningModal';
 import { useGame, type ActiveTab } from './context/GameContext';
 import { usePwaInstall } from './hooks/usePwaInstall';
 import { BinderPage } from './pages/BinderPage';
+import { CatalogPage } from './pages/CatalogPage';
 import { GradingPage } from './pages/GradingPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { ShopPage } from './pages/ShopPage';
 
 const NAV_ITEMS: readonly { id: ActiveTab; label: string; icon: typeof Store }[] = [
   { id: 'shop', label: 'Tienda', icon: Store },
+  { id: 'catalog', label: 'Catálogo', icon: Library },
   { id: 'binder', label: 'Álbum', icon: BookOpen },
   { id: 'grading', label: 'Gradeo', icon: Award },
   { id: 'profile', label: 'Perfil', icon: User },
@@ -203,6 +206,7 @@ export function App() {
       {/* Main Arena Content */}
       <main className="mx-auto max-w-6xl px-4 py-6">
         {activeTab === 'shop' ? <ShopPage /> : null}
+        {activeTab === 'catalog' ? <CatalogPage /> : null}
         {activeTab === 'binder' ? <BinderPage /> : null}
         {activeTab === 'grading' ? <GradingPage /> : null}
         {activeTab === 'profile' ? <ProfilePage /> : null}
@@ -210,7 +214,7 @@ export function App() {
 
       {/* Mobile Floating Game Dock */}
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t-2 border-indigo-400/25 bg-slate-950/95 px-2 pt-2 shadow-[0_-10px_30px_rgba(0,0,0,0.65)] backdrop-blur-lg md:hidden">
-        <div className="mx-auto grid max-w-md grid-cols-4 gap-1.5">
+        <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
             const active = activeTab === id;
             return (
